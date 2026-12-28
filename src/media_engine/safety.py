@@ -16,9 +16,9 @@ def check(ok):
 
 
 def permissions(path):
-    # OWNER | GROUP | DACL. AccessCheck needs an impersonation token.
+    # OWNER | GROUP | DACL | mandatory integrity label. AccessCheck needs an impersonation token.
     descriptor, token, duplicate = HANDLE(), HANDLE(), HANDLE()
-    err = adv.GetNamedSecurityInfoW(str(path), 1, 7, None, None, None, None, c.byref(descriptor))
+    err = adv.GetNamedSecurityInfoW(str(path), 1, 0x17, None, None, None, None, c.byref(descriptor))
     if err:
         raise c.WinError(err)
     try:
