@@ -25,3 +25,11 @@ per SHA-256 lives in the workspace. No schema migration is needed. Streamlit
 opens SQLite read-only and displays at most twelve previews per page. It reads
 the inventory and scan history into memory on refresh. Revisit SQL pagination
 for large libraries.
+
+## V1.5
+
+Manual label overrides are associated with SHA-256 and have separate update
+timestamps. The offline editor modifies only these fields in SQLite. The
+browser remains read-only. Stored camera tags and folder evidence survive
+overrides. scan_results supplies path history across drive-letter changes.
+A complete scan reconciles paths only within its own root on the same volume.

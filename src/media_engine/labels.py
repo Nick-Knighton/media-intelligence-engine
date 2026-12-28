@@ -3,7 +3,7 @@ import re
 from fractions import Fraction
 from pathlib import PureWindowsPath
 
-BRAND = re.compile(r"^(go[\s_-]?pro|hero\d+|dji|insta360|sony|canon|nikon|iphone|pixel|samsung|panasonic|fujifilm|olympus|osmo|lumix|blackmagic|camera)(?=\b|[_\d])", re.I)
+BRAND = re.compile(r"^(go[\s_-]?pro|hero\d+|a[679][a-z0-9]*|dji|insta360|sony|canon|nikon|iphone|pixel|samsung|panasonic|fujifilm|olympus|osmo|lumix|blackmagic|camera)(?=\b|[_\d])", re.I)
 MEDIA = {"video", "videos", "photo", "photos", "images", "pictures", "clips"}
 SKIP = MEDIA | {"test footage", "footage", "dcim", "raw", "media", "originals", "archive", "backup"}
 
@@ -25,11 +25,13 @@ def folders(hint):
             parts = parts[:-2]
     place = next((p for p in reversed(parts) if p.casefold() not in SKIP), "")
     place = re.sub(r"\s*[-_–]\s*(?:test\s+)?footage$", "", place, flags=re.I).strip()
+    place = re.sub(r"\s+[-–]\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}$",
+                   "", place, flags=re.I)
     return re.sub(r"^go[\s_-]?pro", "GoPro", camera, flags=re.I), place or "Unknown"
 
 
 def camera(tags, stream):
-    tags = {k.lower(): str(v).strip() for k, v in {**tags, **stream.get("tags", {})}.items()}
+    tags = {k.lower(): str(v).replace("\x00", "").strip() for k, v in {**tags, **stream.get("tags", {})}.items()}
     make = tags.get("com.apple.quicktime.make") or tags.get("make", "")
     model = tags.get("com.apple.quicktime.model") or tags.get("model", "")
     if model:
@@ -64,6 +66,7 @@ def enrich(item, stream, tags):
     item["orientation"] = orientation(stream)
     embedded = camera(tags, stream)
     for loc in item["locations"]:
+        loc["embedded_camera"] = embedded
         inferred, place = folders(loc["folder_hint"])
         name = PureWindowsPath(loc["absolute_path"]).stem
         fallback = "GoPro" if re.fullmatch(r"(?:G[HXPL]|GP|GS)\d{6}|GOPR\d{4}", name, re.I) else ""
@@ -71,3 +74,11 @@ def enrich(item, stream, tags):
         loc["camera_source"] = ("Metadata" if embedded else "Folder" if inferred
                                 else "Filename" if fallback else "Unknown")
         loc["place"] = place
+        loc["place_source"] = "Folder" if place != "Unknown" else "Unknown"
+        if inferred and embedded and inferred.lower().startswith(embedded.lower() + " "):
+            loc["camera"], loc["camera_source"] = inferred, "Folder"
+        correction = item.get("correction", {})
+        if correction.get("camera"):
+            loc["camera"], loc["camera_source"] = correction["camera"], "Manual"
+        if correction.get("place"):
+            loc["place"], loc["place_source"] = correction["place"], "Manual"

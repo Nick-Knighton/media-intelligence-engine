@@ -12,3 +12,4 @@
 .venv/
 __pycache__/
 !browse.py
+!edit_labels.py

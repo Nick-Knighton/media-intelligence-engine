@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from media_engine import database, safety, scanner, library, thumbnails
+from media_engine import database, safety, scanner, library, thumbnails, corrections
 
 
 class Inventory(unittest.TestCase):
@@ -19,7 +19,8 @@ class Inventory(unittest.TestCase):
         self.addCleanup(self.db.close)
 
     def test_labels(self):
-        from media_engine.labels import orientation, folders
+        from media_engine.labels import orientation, folders, camera
+        self.assertEqual(camera({"make":"Brand\x00", "model":"One\x00"}, {}), "Brand One")
         self.assertEqual(folders("Archive/Portland/GoPro/Video"), ("GoPro", "Portland"))
         self.assertEqual(folders("Harbor/Action Cam/Photos"), ("Action Cam", "Harbor"))
         self.assertEqual(folders("Footage/Island - Test Footage"), ("", "Island"))
@@ -54,6 +55,86 @@ class Inventory(unittest.TestCase):
         with Image.open(work / "thumbnails" / (item["sha256"] + ".jpg")) as image:
             self.assertGreater(image.height, image.width)
         self.assertEqual(original, path.read_bytes())
+
+    @patch.object(safety, "require_readonly")
+    def test_offline_labels_and_moves(self, _):
+        from PIL import Image
+        from media_engine.labels import folders
+        self.assertEqual(folders("Footage/Island - Nov 2026/A7V/Videos"), ("A7V", "Island"))
+        source = self.root / "Harbor"
+        source.mkdir()
+        a = source / "first.jpg"
+        Image.new("RGB", (20, 40)).save(a)
+        out = tempfile.TemporaryDirectory(dir=self.root.parent)
+        self.addCleanup(out.cleanup)
+        work = Path(out.name)
+        (work / "database").mkdir()
+        db = database.connect(work / "database" / "media.db")
+        self.addCleanup(db.close)
+
+        def scan(verify=False):
+            return scanner.scan(db, self.root, self.exe, verify)[1]
+
+        self.assertEqual(scan()["indexed"], 1)
+        original = library.snapshot(work)[0][0]
+        b = self.root / "New place" / "renamed.jpg"
+        b.parent.mkdir()
+        a.rename(b)
+        with patch.object(scanner, "sha256", side_effect=AssertionError), \
+             patch.object(scanner.metadata, "execute", side_effect=AssertionError), \
+             patch.object(safety, "open_media", side_effect=AssertionError):
+            corrections.update(db, str(source), folder=True, camera="Alternate")
+            corrections.update(db, original["sha256"], place="Lake")
+            changed = library.snapshot(work)[0][0]
+            self.assertEqual(changed["locations"][0]["camera"], "Alternate")
+            self.assertEqual(changed["locations"][0]["place"], "Lake")
+            self.assertEqual(changed["locations"][0]["last_seen_at"],
+                             original["locations"][0]["last_seen_at"])
+            self.assertEqual(len(library.snapshot(work)[1]), 1)
+        with patch.object(scanner, "sha256", side_effect=AssertionError):
+            scan()
+        item = library.snapshot(work)[0][0]
+        self.assertEqual(item["sha256"], original["sha256"])
+        self.assertEqual(len(item["history"]), 2)
+        self.assertEqual(len(item["locations"]), 1)
+        self.assertEqual(item["locations"][0]["absolute_path"], str(b))
+        self.assertEqual(item["locations"][0]["place"], "Lake")
+        # Keep observations intact if a directory cannot be enumerated.
+        with patch.object(Path, "iterdir", side_effect=PermissionError("offline")):
+            self.assertEqual(scan()["inaccessible"], 1)
+        self.assertEqual(library.snapshot(work)[0][0]["locations"][0]["status"], "available")
+        corrections.update(db, str(b), place="")
+        refreshed = library.snapshot(work)[0][0]["locations"][0]
+        self.assertEqual(refreshed["place"], "New place")
+        self.assertEqual(refreshed["camera"], "Alternate")
+        # Simulate an unrecognized volume. A new identity always requires a digest.
+        db.execute("UPDATE file_locations SET volume_id='99999999999999'")
+        db.commit()
+        with patch.object(scanner, "sha256", wraps=scanner.sha256) as hashing:
+            scan()
+            hashing.assert_called_once()
+        self.assertEqual(len(library.snapshot(work)[0]), 1)
+
+    def test_embedded_raw_preview(self):
+        from io import BytesIO
+        from struct import pack
+        from PIL import Image
+        from media_engine.photos import arw
+
+        jpeg = BytesIO()
+        Image.new("RGB", (40, 20)).save(jpeg, "JPEG")
+        def directory(entries):
+            return (pack("<H", len(entries)) +
+                    b"".join(pack("<HHII", tag, 4, 1, value) for tag, value in entries) +
+                    pack("<I", 0))
+        header = b"II*\x00" + pack("<I", 8)
+        main = directory([(274, 6), (330, 62), (513, 92), (514, len(jpeg.getvalue()))])
+        raw = directory([(256, 400), (257, 200)])
+        handle = BytesIO(header + main + raw + jpeg.getvalue())
+        _, info = arw(handle)
+        self.assertEqual(info["streams"][0]["width"], 400)
+        with Image.open(BytesIO(arw(handle, preview=True))) as preview:
+            self.assertEqual(preview.size, (20, 40))
 
     def test_overlap(self):
         sub = self.root / "child"

@@ -30,3 +30,9 @@ CREATE TABLE IF NOT EXISTS scan_results (
 CREATE INDEX IF NOT EXISTS results_scan ON scan_results(scan_id);
 CREATE INDEX IF NOT EXISTS locations_asset ON file_locations(asset_id);
 PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS label_overrides (
+ sha256 TEXT PRIMARY KEY REFERENCES media_assets(sha256),
+ camera TEXT, place TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS results_asset_path ON scan_results(asset_id,observed_path);
+CREATE INDEX IF NOT EXISTS locations_file ON file_locations(volume_id,file_id,modified_ns);

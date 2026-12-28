@@ -36,6 +36,8 @@ def register(db, key, path, asset, stat):
         INSERT INTO file_locations(volume_id,relative_path,absolute_path,folder_hint,
             asset_id,file_id,modified_ns) VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(volume_id,relative_path) DO UPDATE SET
+            first_seen_at=CASE WHEN asset_id=excluded.asset_id AND absolute_path=excluded.absolute_path
+                               THEN first_seen_at ELSE CURRENT_TIMESTAMP END,
             absolute_path=excluded.absolute_path,folder_hint=excluded.folder_hint,
             asset_id=excluded.asset_id,file_id=excluded.file_id,modified_ns=excluded.modified_ns,
             last_seen_at=CURRENT_TIMESTAMP,status='available' RETURNING id""",

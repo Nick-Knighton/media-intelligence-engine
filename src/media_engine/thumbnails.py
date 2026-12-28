@@ -51,7 +51,7 @@ def generate(root, work, exe):
                     if sha256(handle) != digest:
                         raise ValueError("Content changed. Rescan first.")
                     if item["kind"] == "Photo":
-                        data = photos.inspect(handle, preview=True)
+                        data = (photos.arw if path.suffix.lower() == ".arw" else photos.inspect)(handle, preview=True)
                     else:
                         data = extract(exe, path, item["video"]["stream_index"], item["duration_us"])
                 with (folder / (digest + ".jpg")).open("xb") as output:

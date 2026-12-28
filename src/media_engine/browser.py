@@ -72,17 +72,32 @@ def inspect(a):
     timing = f"{duration(a['duration_us'])}  ·  {fps(a)}" if a["kind"] == "Video" else "Still image"
     right.text(f"{resolution(a)}  ·  {timing}\n{size(a['size_bytes'])}\n"
                f"Recorded: {a['creation_time'] or 'Unknown'}\nIndexed (UTC): {a['indexed_at']}")
-    st.subheader("Locations")
+    st.subheader("Last known file location")
+    st.caption("Paths are dated observations. They can be viewed while a drive is offline.")
+    if a.get("correction"):
+        st.caption(f"Labels updated (UTC) · {a['correction']['updated_at']}")
     for loc in a["locations"]:
-        st.text(f"Camera: {loc['camera']} ({loc['camera_source']})  ·  Location: {loc['place']} (folder)")
+        st.text(f"Camera: {loc['camera']} ({loc['camera_source']})  ·  Location: {loc['place']} ({loc.get('place_source','Folder')})")
+        if loc.get("status") == "not_seen":
+            st.warning("Not found during the last complete scan of this folder.")
+        if loc.get("embedded_camera") and loc["embedded_camera"] != loc["camera"]:
+            st.text(f"Camera in source metadata: {loc['embedded_camera']}")
         st.code(loc["absolute_path"], language=None)
         st.text(f"Folder hint: {loc['folder_hint']}  ·  Last seen (UTC): {loc['last_seen_at']}")
+    if a.get("history"):
+        with st.expander("File location history · UTC"):
+            st.dataframe([{"Path": h["observed_path"], "First seen": h["first_seen"],
+                           "Last seen": h["last_seen"]} for h in a["history"]],
+                         hide_index=True, width="stretch")
     st.subheader("Streams")
     st.dataframe([{k:v for k,v in s.items() if k != "asset_id"} for s in a["streams"]],
                  hide_index=True, width="stretch")
     st.caption("SHA-256")
     st.code(a["sha256"], language=None)
     st.text(a["ffprobe_version"])
+    with st.expander("Correct camera or filming location"):
+        st.caption("From the project folder, run the local editor. Paste the hash above or a recorded path. Refresh the index after saving.")
+        st.code("python -B edit_labels.py", language="powershell")
 
 
 def card(a):
@@ -92,13 +107,14 @@ def card(a):
         encoded = base64.b64encode(image).decode()
         picture = f'<img alt="Clip preview" src="data:image/jpeg;base64,{encoded}">'
     stamp = duration(a["duration_us"]) if a["kind"] == "Video" else "Photo"
-    cameras = ", ".join(dict.fromkeys(l["camera"] for l in a["locations"]))
-    places = ", ".join(dict.fromkeys(l["place"] for l in a["locations"]))
+    cameras = a["locations"][0]["camera"]
+    places = a["locations"][0]["place"]
     with st.container(border=True):
         st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
             <div class="name">{escape(filename(a))}</div>
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
-            <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>""")
+            <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>
+            <div class="desc">Last seen · {escape(a['locations'][0]['last_seen_at'][:10])}</div>""")
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
 
@@ -184,7 +200,7 @@ with st.sidebar:
     st.caption("Local index · Read only")
     if runs:
         st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.4</div>')
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.5</div>')
 if section == "Scan history":
     history()
 else:

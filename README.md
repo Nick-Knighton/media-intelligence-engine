@@ -1,6 +1,6 @@
 # Media Intelligence Engine
 
-Windows V1.4 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V1.5 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. No AI is used.
 
 ## Setup
@@ -73,7 +73,10 @@ Videos are visible initially. Check Photos to include indexed JPEG, PNG, WebP
 and TIFF files. Uncheck Videos to see only photos. After an upgrade, rerun a
 restricted scan and the thumbnail command on folders with previously skipped
 photos. Use the configured virtual environment for both. Previews respect EXIF
-orientation. HEIC and camera raw formats are outside this release.
+orientation. Sony ARW files with a TIFF raw subdirectory and embedded JPEG
+are supported. Other camera RAW formats and HEIC are outside this release.
+Insta360 INSV clips with supported MP4 streams use the first video stream
+for preview. The engine does not stitch lenses or render a 360 panorama.
 
 The browser derives labels from stored metadata without reopening originals.
 Embedded camera make/model or GoPro handler tags take priority over folder
@@ -82,3 +85,37 @@ can include camera nicknames. Location is a folder inference, never verified
 GPS. Check the original path and camera evidence in the details view when a
 folder layout is ambiguous. Orientation uses display rotation and pixel aspect
 ratio. Square or unknown dimensions stay separate. Totals follow the filters.
+
+## Correct a camera or filming location without reading media
+
+Run `python -B edit_labels.py` in the project folder. Paste a recorded file path,
+folder path or full SHA-256 from Inspect details. Review the number of matches.
+A blank field keeps its current value. Type /reset in a field to remove that
+override. Enter y to save, then use Refresh index in the browser.
+
+For repeatable corrections, use one of the following commands.
+
+```powershell
+python -B edit_labels.py 'E:\Trips\Harbor\cam\one.mp4' --camera 'Action camera'
+python -B edit_labels.py --folder 'E:\Trips\Harbor' --location 'Harbor'
+```
+
+Corrections apply to all copies of each selected hash. A folder edit is a
+one-time selection of recorded assets, not a rule for future files. Corrections
+survive new scans and relocations within this database. Preserve the database
+if rebuilding from scratch. These changes do not advance the last-seen date.
+
+## Revisit a folder or move to a different drive
+
+A standard scan with the restricted identity rechecks paths and timestamps.
+On the same NTFS volume, unchanged file IDs, sizes and modification times
+allow a renamed clip to reuse the cached digest. A new volume or changed
+identity requires hashing the candidate once to confirm its content. Use
+--verify for fresh hashes even when file attributes match. Use --previews
+during initial indexing to generate previews as new assets are identified.
+The separate thumbnails command fills missing previews.
+
+Inspect details shows the most recently observed path and a dated UTC
+history. Complete scans mark unobserved paths inside that scope as missing.
+Disconnected drives and other folders stay unverified. Multiple recorded
+paths do not imply that multiple copies are currently online.

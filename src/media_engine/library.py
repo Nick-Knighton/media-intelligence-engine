@@ -22,17 +22,35 @@ def snapshot(work):
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
+        has_labels = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='label_overrides'").fetchone()
+        corrections = {row["sha256"]: dict(row) for row in db.execute(
+            "SELECT * FROM label_overrides")} if has_labels else {}
         assets = {}
         for row in db.execute("""
             SELECT a.id,a.sha256,a.size_bytes,a.duration_us,a.creation_time,a.format_name,
                    a.ffprobe_version,a.indexed_at,
-                   json_extract(a.metadata_json,'$.format.tags') AS tags,l.absolute_path,l.folder_hint,l.last_seen_at
+                   json_extract(a.metadata_json,'$.format.tags') AS tags,l.absolute_path,l.folder_hint,l.last_seen_at,l.status,l.first_seen_at
             FROM file_locations l JOIN media_assets a ON a.id=l.asset_id
-            ORDER BY l.absolute_path COLLATE NOCASE"""):
+            ORDER BY l.last_seen_at DESC,l.id DESC"""):
             data = dict(row)
-            location = {k: data.pop(k) for k in ("absolute_path","folder_hint","last_seen_at")}
-            item = assets.setdefault(row["id"], dict(data, locations=[], streams=[]))
+            location = {k: data.pop(k) for k in ("absolute_path","folder_hint","last_seen_at","status","first_seen_at")}
+            item = assets.setdefault(row["id"], dict(
+                data, locations=[], streams=[], history=[],
+                correction=corrections.get(data["sha256"], {})))
             item["locations"].append(location)
+        for row in db.execute("""
+            SELECT asset_id,observed_path,min(processed_at) first_seen,max(processed_at) last_seen
+            FROM scan_results WHERE asset_id IS NOT NULL
+            GROUP BY asset_id,observed_path ORDER BY last_seen DESC,max(id) DESC"""):
+            if row["asset_id"] in assets:
+                assets[row["asset_id"]]["history"].append(dict(row))
+        for item in assets.values():
+            # Use observation order to break ties within the same UTC second.
+            rank = {h["observed_path"]: i for i,h in enumerate(item["history"])}
+            item["locations"].sort(key=lambda loc: rank.get(loc["absolute_path"], len(rank)))
+            # Missing paths remain in history. Retain one last-known path if all are offline.
+            visible = [l for l in item["locations"] if l["status"] != "not_seen"]
+            item["locations"] = visible or item["locations"][:1]
         for row in db.execute("""
             SELECT asset_id,stream_index,stream_type,codec_name,width,height,avg_frame_rate,
                    sample_rate,channels,metadata_json FROM media_streams ORDER BY stream_index"""):
