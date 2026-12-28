@@ -17,3 +17,11 @@ file_locations.folder_hint stores the original parent folder hierarchy
 relative to the drive. Treat it as a clue only. Different copies may have
 different folder names. Embedded location tags remain in metadata_json
 when available through FFprobe. V1 does no geocoding or GPS telemetry decoding.
+
+## V1.1 through V1.3
+
+Library reports group paths by asset and expose scan outcomes. One derived JPEG
+per SHA-256 lives in the workspace. No schema migration is needed. Streamlit
+opens SQLite read-only and displays at most twelve previews per page. It reads
+the inventory and scan history into memory on refresh. Revisit SQL pagination
+for large libraries.

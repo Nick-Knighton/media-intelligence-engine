@@ -14,8 +14,6 @@ cached results. Document behavior and run tests. Preserve user work.
   Obtain explicit approval before sending media or metadata anywhere or incurring costs.
 
 ## Current scope
-V1 only. Discover video files, hash SHA-256, inspect metadata with local FFprobe,
-and record results in SQLite. Separate content and locations. Keep folder hints
-distinct from camera metadata. Track extractor versions. Future model analyses
-must record provider and version. No agents, AI calls, frames, scene detection,
-transcription, browser, production pipeline or Resolve integration in V1.
+Through V1.3. Maintain safe indexing, hash-verified FFmpeg previews, library reports
+and the read-only localhost Streamlit browser. Separate folder hints from GPS.
+No AI, scene detection, transcription, production pipelines or Resolve integration.

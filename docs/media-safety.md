@@ -29,3 +29,11 @@ Path checks are not isolation against a malicious concurrent process.
 Keep the workspace private, outside synced folders and separate from all
 footage, including drives outside the current scan. Do not use mapped or
 substituted drives. The engine never changes ACLs or elevates itself.
+
+## Previews and browsing
+
+Only the restricted thumbnail command may decode a frame. It verifies source
+rights and content, captures FFmpeg output through a pipe and creates new files
+exclusively. Grant the restricted worker access to the workspace thumbnails
+directory. Keep these private just like the database. The browser launches
+separately and never requests a path from a recorded drive.

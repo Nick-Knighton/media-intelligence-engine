@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from media_engine import database, safety, scanner
+from media_engine import database, safety, scanner, library, thumbnails
 
 
 class Inventory(unittest.TestCase):
@@ -60,6 +60,26 @@ class Inventory(unittest.TestCase):
         def scan(verify=False):
             return scanner.scan(self.db, self.root, self.exe, verify)[1]
         self.assertEqual(scan(), dict(indexed=1, duplicate=1, unsupported=1))
+        # Snapshot and preview a separate, disposable on-disk copy of the test DB.
+        out = tempfile.TemporaryDirectory(dir=self.root.parent)
+        self.addCleanup(out.cleanup)
+        work = Path(out.name)
+        (work / "database").mkdir(parents=True)
+        db = database.connect(work / "database" / "media.db")
+        self.db.backup(db)
+        db.close()
+        items, runs = library.snapshot(work)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(len(items[0]["locations"]), 2)
+        self.assertEqual(len(runs), 1)
+        def render():
+            return thumbnails.generate(folder, work, self.exe.with_name("ffmpeg.exe"))
+        with patch.object(thumbnails, "sha256", return_value="0"*64):
+            self.assertEqual(render()["failed"], 1)
+        self.assertEqual(render()["created"], 1)
+        self.assertTrue(library.thumbnail(work, items[0]["sha256"]))
+        with patch.object(thumbnails, "extract", side_effect=AssertionError):
+            self.assertEqual(render()["cached"], 1)
         row = self.db.execute("SELECT * FROM media_assets").fetchone()
         self.assertEqual(row["sha256"], hashlib.sha256(original).hexdigest())
         self.assertEqual(row["duration_us"], 1000000)

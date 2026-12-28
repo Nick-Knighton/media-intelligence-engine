@@ -1,0 +1,72 @@
+"""Read the inventory without touching any recorded media paths."""
+import json
+import re
+import sqlite3
+import tomllib
+from contextlib import closing
+from pathlib import Path
+
+from media_engine import safety
+
+
+def workspace():
+    settings = tomllib.loads(Path("config.toml").read_text(encoding="utf-8-sig"))
+    return safety.local(Path(settings["workspace"]))
+
+
+def snapshot(work):
+    path = safety.local(work / "database" / "media.db")
+    if path.stat().st_nlink != 1:
+        raise ValueError("Linked database")
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        assets = {}
+        for row in db.execute("""
+            SELECT a.id,a.sha256,a.size_bytes,a.duration_us,a.creation_time,a.format_name,
+                   a.ffprobe_version,a.indexed_at,l.absolute_path,l.folder_hint,l.last_seen_at
+            FROM file_locations l JOIN media_assets a ON a.id=l.asset_id
+            ORDER BY l.absolute_path COLLATE NOCASE"""):
+            data = dict(row)
+            location = {k: data.pop(k) for k in ("absolute_path","folder_hint","last_seen_at")}
+            item = assets.setdefault(row["id"], dict(data, locations=[], streams=[]))
+            item["locations"].append(location)
+        for row in db.execute("""
+            SELECT asset_id,stream_index,stream_type,codec_name,width,height,avg_frame_rate,
+                   sample_rate,channels,metadata_json FROM media_streams ORDER BY stream_index"""):
+            if row["asset_id"] not in assets:
+                continue
+            stream = dict(row)
+            info = json.loads(stream.pop("metadata_json"))
+            item = assets[row["asset_id"]]
+            item["streams"].append(stream)
+            if stream["stream_type"] == "video" and not info.get("disposition", {}).get("attached_pic"):
+                item.setdefault("video", stream)
+        runs = [dict(r, results=[]) for r in db.execute("SELECT * FROM scan_runs ORDER BY id DESC")]
+        by_id = {r["id"]:r for r in runs}
+        for row in db.execute("""SELECT scan_id,observed_path,result,error_message,processed_at
+                                 FROM scan_results ORDER BY id DESC"""):
+            by_id[row["scan_id"]]["results"].append(dict(row))
+    return list(assets.values()), runs
+
+
+def matches(item, query):
+    text = " ".join([item["sha256"], item["format_name"] or "",
+                     *(l["absolute_path"] for l in item["locations"]),
+                     *(s["codec_name"] or "" for s in item["streams"])]).casefold()
+    return all(term in text for term in query.casefold().split())
+
+
+def thumbnail(work, digest):
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("Invalid digest")
+    path = work / "thumbnails" / (digest + ".jpg")
+    try:
+        actual = safety.local(path)
+        if actual.stat().st_nlink != 1 or actual.stat().st_size > 4000000:
+            raise ValueError("Unsafe thumbnail")
+        data = actual.read_bytes()
+        return data if data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9") else None
+    except FileNotFoundError:
+        return None

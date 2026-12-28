@@ -1,12 +1,12 @@
 # Media Intelligence Engine
 
-Windows V1 indexes local video files by SHA-256 in SQLite. It reads metadata
-with FFprobe. It makes no AI calls and produces no previews or media exports.
+Windows V1.3 indexes local video files by SHA-256 in SQLite. It reads metadata
+with FFprobe. FFmpeg can generate one cached preview per asset. No AI is used.
 
 ## Setup
 
 Use Python 3.11+ and a trusted Windows FFmpeg distribution containing FFprobe.
-No runtime pip dependencies are required. From the repository root in PowerShell,
+The CLI uses the standard library. The browser requires Streamlit. From the repository root in PowerShell,
 create a virtual environment with `python -m venv .venv`. Copy
 `config.example.toml` to `config.toml` and set absolute paths for an existing,
 dedicated local NTFS workspace and ffprobe.exe. Keep this config private.
@@ -38,3 +38,31 @@ fixtures under the workspace and use an in-memory database.
 ```
 
 See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md).
+
+## Library, thumbnails and scan history
+
+Install the browser dependency once using
+` .\.venv\Scripts\python.exe -m pip install streamlit==1.69.0 `.
+Run `python -B browse.py` and open http://127.0.0.1:8501 on this computer.
+Ctrl+C stops a foreground server. The launcher disables usage statistics and
+binds only to loopback. Other users of the same PC can access the running UI.
+The browser reads SQLite and previews from the workspace only. Search matches
+literal words in paths, hashes, formats and codecs. Filters use recorded
+metadata. Counts represent the last indexed locations, including offline ones.
+Inspect a clip for stream details, paths, folder hints and SHA-256.
+Use Scan history to check changed files and errors from each scan.
+
+After scanning, run this from the same **restricted** processing account with
+the same PYTHONPATH. FFmpeg must be beside FFprobe.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m media_engine thumbnails 'E:\Test Clips'
+```
+
+The command processes only indexed files under the chosen root. It checks the
+original SHA-256 before decoding, then tries a frame one quarter into the clip
+or five seconds in, whichever comes first. The first frame is a fallback.
+Previews use thumbnails/<sha256>.jpg inside the workspace. Existing valid
+previews are reused across copies without rereading footage. Missing previews
+do not prevent browsing. Refresh the index in the sidebar after changes.
+No scene segmentation, speech recognition or visual analysis is performed.
