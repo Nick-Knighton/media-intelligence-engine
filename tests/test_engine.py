@@ -32,6 +32,26 @@ class Inventory(unittest.TestCase):
             if tags:
                 self.assertEqual(loc["embedded_camera"], "GoPro HERO13 Black")
 
+    def test_camera_aliases(self):
+        from media_engine.labels import camera_group, enrich
+        for expected, aliases in {
+            "A7V":["Sony ILCE-7M5","ILCE-7m5","a7V","Sony A7 V","Sony α7 V"],
+            "GoPro":["Go-Pro","GoPro HERO13 Black","HERO 13 Black"],
+            "Air 3":["DJI Air 3","Air3"],
+            "DJI Mini 4 Pro":["DJI MINI 4 PRO","Mini4Pro"],
+            "Insta360 X4":["Insta 360 x4","INSTA360_X4"],
+            "iPhone 16 Pro Max":["Apple iPhone 16 Pro Max","iphone16promax"],
+        }.items():
+            for alias in aliases:
+                self.assertEqual(camera_group(alias),expected)
+                self.assertEqual(camera_group(expected),expected)
+        for distinct in ["Sony ILCE-7RM5","Sony ILCE-7M4","DJI Air 3S","Insta360 X5","iPhone 16 Pro"]:
+            self.assertNotIn(camera_group(distinct),["A7V","Air 3","Insta360 X4","iPhone 16 Pro Max"])
+        loc = dict(folder_hint="Archive/A7V/Photos",absolute_path="Archive/A7V/Photos/test.jpg")
+        enrich({"locations":[loc]}, {}, {"make":"SONY","model":"ILCE-7M5"})
+        self.assertEqual(loc["camera"],"A7V")
+        self.assertEqual(loc["embedded_camera"],"SONY ILCE-7M5")
+
     def test_labels(self):
         from media_engine.labels import orientation, folders, camera
         self.assertEqual(camera({"make":"Brand\x00", "model":"One\x00"}, {}), "Brand One")

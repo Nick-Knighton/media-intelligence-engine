@@ -20,9 +20,10 @@ st.html("""
 [data-testid="stMetricValue"] {font-size:clamp(20px,2.5vw,32px)}
 [class*="st-key-places_"] {padding-left:1.35rem;border-left:1px solid #425363;margin-left:.55rem}
 .eyebrow {color:#73dfbd;letter-spacing:.16em;font:600 12px monospace}
-[data-testid="stSidebarHeader"] {display:flex;align-items:center;justify-content:space-between;
+[data-testid="stSidebarHeader"] {display:flex;align-items:center;justify-content:flex-end;position:relative;
     padding:0 1rem 0 1.5rem;min-height:3.2rem;height:auto}
 [data-testid="stSidebarHeader"]::before {content:"MEDIA INTELLIGENCE";color:#73dfbd;
+    position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
     font:600 12px monospace;letter-spacing:.13em}
 [data-testid="stSidebarUserContent"] {padding-top:0!important}
 [data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] {gap:.55rem}

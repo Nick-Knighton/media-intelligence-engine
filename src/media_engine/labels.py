@@ -3,7 +3,7 @@ import re
 from fractions import Fraction
 from pathlib import PureWindowsPath
 
-BRAND = re.compile(r"^(go[\s_-]?pro|hero\d+|a[679][a-z0-9]*|air\s*\d+|drone|dji|insta360|sony|canon|nikon|iphone|pixel|samsung|panasonic|fujifilm|olympus|osmo|lumix|blackmagic|camera)(?=\b|[_\d])", re.I)
+BRAND = re.compile(r"^(go[\s_-]?pro|hero\s*\d+|ilce[ _-]?\d+m\d+|α7v|alpha 7 v|apple iphone|mavic|dji[ _-]?mini|a[679][a-z0-9]*|air\s*\d+|drone|dji|insta[ _-]?360(?:x\d+)?|sony|canon|nikon|iphone|pixel|samsung|panasonic|fujifilm|olympus|osmo|lumix|blackmagic|camera)(?=\b|[_\d])", re.I)
 MEDIA = {"video", "videos", "photo", "photos", "images", "pictures", "clips"}
 SKIP = MEDIA | {"test footage", "footage", "dcim", "raw", "media", "originals", "archive", "backup"}
 
@@ -45,8 +45,32 @@ def country(hint):
 
 
 def camera_group(value):
-    if re.match(r"^(?:go[\s_-]?pro(?:\b|hero)|hero\s*\d+)", value, re.I):
+    """Normalize display names only. Keep unrelated models and nicknames distinct."""
+    value = value.strip()
+    key = re.sub(r"[\s_-]+", "", value.casefold())
+    if key in {"ilce7m5","sonyilce7m5","a7v","sonya7v","α7v","sonyα7v",
+               "alpha7v","sonyalpha7v"}:
+        return "A7V"
+    if re.match(r"^(?:go[\s_-]?pro(?:\b|_|hero)|hero\s*\d+)", value, re.I):
         return "GoPro"
+    phone = re.fullmatch(r"(?:apple)?iphone(\d{1,2}|xs|xr|x|se|air)?(promax|pro|max|mini|plus|e)?",key)
+    if phone:
+        variant = {"promax":" Pro Max","pro":" Pro","max":" Max","mini":" mini","plus":" Plus","e":"e"}
+        model = phone[1] or ""
+        return ("iPhone "+("Air" if model=="air" else model.upper())+variant.get(phone[2],"")).strip()
+    if key=="insta360":
+        return "Insta360"
+    action = re.fullmatch(r"insta360(?:insta360)?(one)?(x\d?|rs?|go\d?s?|ace)(pro)?(\d?)",key)
+    if action:
+        return ("Insta360 "+("ONE " if action[1] else "")+
+                ("Ace" if action[2]=="ace" else action[2].upper())+
+                (" Pro" if action[3] else "")+(" "+action[4] if action[4] else ""))
+    if key=="dji":
+        return "DJI"
+    drone = re.fullmatch(r"(?:dji)?(mavic|mini|air|avata|phantom|inspire)(\d+s?)?(pro|classic|cine|zoom|se|enterprise|lite)?",key)
+    if drone and (key.startswith("dji") or drone[1]=="mavic" or drone[2]):
+        return " ".join(filter(None,["" if drone[1]=="air" else "DJI",drone[1].title(),(drone[2] or "").upper(),
+                                    "SE" if drone[3]=="se" else (drone[3] or "").title()]))
     return value
 
 
@@ -96,7 +120,9 @@ def enrich(item, stream, tags):
         loc["country"] = country(loc["folder_hint"])
         loc["place"] = place
         loc["place_source"] = "Folder" if place != "Unknown" else "Unknown"
-        if inferred and embedded and inferred.lower().startswith(embedded.lower() + " "):
+        if inferred and embedded and (inferred.lower().startswith(embedded.lower() + " ") or
+                (embedded.casefold()=="dji" and (camera_group(inferred).startswith(("Air ","DJI ")))) or
+                (embedded.casefold()=="apple" and camera_group(inferred).startswith("iPhone"))):
             loc["camera"], loc["camera_source"] = inferred, "Folder"
         correction = item.get("correction", {})
         if correction.get("camera"):
