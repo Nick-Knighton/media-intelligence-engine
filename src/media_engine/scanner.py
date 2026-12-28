@@ -2,7 +2,7 @@ import subprocess
 from collections import Counter
 from decimal import InvalidOperation
 
-from . import database, metadata, safety
+from . import database, metadata, photos, safety
 from .hashing import sha256
 
 EXTENSIONS = set(".mp4 .mov .mkv .avi .mts .m2ts .mxf .webm .mpg .mpeg .wmv .m4v".split())
@@ -23,7 +23,12 @@ def inspect(db, path, exe, version, verify):
             old["size_bytes"], old["modified_ns"]) == (before.st_size, before.st_mtime_ns)
         digest = old["sha256"] if cached else sha256(handle)
         known = db.execute("SELECT id FROM media_assets WHERE sha256=?", (digest,)).fetchone()
-        data = None if known else metadata.probe(exe, path)
+        data = None
+        if not known:
+            if path.suffix.lower() in photos.EXTENSIONS:
+                version, data = photos.inspect(handle)
+            else:
+                data = metadata.probe(exe, path)
         if signature(before) != signature(path.stat()):
             return "changed_during_scan", None, None
         asset = known[0] if known else database.insert_asset(db, digest, before.st_size, version, data)
@@ -67,7 +72,7 @@ def scan(db, root, exe, verify=False):
                         record(path, "skipped_link")
                     elif path.is_dir():
                         pending.append(path)
-                    elif path.suffix.lower() not in EXTENSIONS or not path.is_file():
+                    elif path.suffix.lower() not in EXTENSIONS | photos.EXTENSIONS or not path.is_file():
                         record(path, "unsupported")
                     else:
                         safety.require_readonly(path)

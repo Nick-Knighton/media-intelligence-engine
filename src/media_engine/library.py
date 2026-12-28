@@ -6,7 +6,7 @@ import tomllib
 from contextlib import closing
 from pathlib import Path
 
-from media_engine import safety
+from media_engine import safety, labels
 
 
 def workspace():
@@ -25,7 +25,8 @@ def snapshot(work):
         assets = {}
         for row in db.execute("""
             SELECT a.id,a.sha256,a.size_bytes,a.duration_us,a.creation_time,a.format_name,
-                   a.ffprobe_version,a.indexed_at,l.absolute_path,l.folder_hint,l.last_seen_at
+                   a.ffprobe_version,a.indexed_at,
+                   json_extract(a.metadata_json,'$.format.tags') AS tags,l.absolute_path,l.folder_hint,l.last_seen_at
             FROM file_locations l JOIN media_assets a ON a.id=l.asset_id
             ORDER BY l.absolute_path COLLATE NOCASE"""):
             data = dict(row)
@@ -41,8 +42,12 @@ def snapshot(work):
             info = json.loads(stream.pop("metadata_json"))
             item = assets[row["asset_id"]]
             item["streams"].append(stream)
-            if stream["stream_type"] == "video" and not info.get("disposition", {}).get("attached_pic"):
-                item.setdefault("video", stream)
+            if stream["stream_type"] in ("video", "photo") and "video" not in item and not info.get("disposition", {}).get("attached_pic"):
+                item["video"] = stream
+                labels.enrich(item, info, json.loads(item.pop("tags") or "{}"))
+        for item in assets.values():
+            if "kind" not in item:
+                labels.enrich(item, {}, {})
         runs = [dict(r, results=[]) for r in db.execute("SELECT * FROM scan_runs ORDER BY id DESC")]
         by_id = {r["id"]:r for r in runs}
         for row in db.execute("""SELECT scan_id,observed_path,result,error_message,processed_at
@@ -53,7 +58,8 @@ def snapshot(work):
 
 def matches(item, query):
     text = " ".join([item["sha256"], item["format_name"] or "",
-                     *(l["absolute_path"] for l in item["locations"]),
+                     item["kind"], item["orientation"],
+                     *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "place")),
                      *(s["codec_name"] or "" for s in item["streams"])]).casefold()
     return all(term in text for term in query.casefold().split())
 

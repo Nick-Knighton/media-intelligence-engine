@@ -18,6 +18,43 @@ class Inventory(unittest.TestCase):
         self.db = database.connect(":memory:")
         self.addCleanup(self.db.close)
 
+    def test_labels(self):
+        from media_engine.labels import orientation, folders
+        self.assertEqual(folders("Archive/Portland/GoPro/Video"), ("GoPro", "Portland"))
+        self.assertEqual(folders("Harbor/Action Cam/Photos"), ("Action Cam", "Harbor"))
+        self.assertEqual(folders("Footage/Island - Test Footage"), ("", "Island"))
+        self.assertEqual(orientation(dict(width=1920, height=1080,
+                                         side_data_list=[dict(rotation=-90)])), "Vertical")
+        self.assertEqual(orientation(dict(width=720, height=720)), "Square")
+
+    @patch.object(safety, "require_readonly")
+    def test_photo(self, _):
+        from PIL import Image
+        folder = self.root / "Harbor" / "Action Cam" / "Photos"
+        folder.mkdir(parents=True)
+        path = folder / "test.JPG"
+        exif = Image.Exif()
+        exif[272], exif[274] = "Model X", 6
+        Image.new("RGB", (200, 100)).save(path, exif=exif)
+        original = path.read_bytes()
+        out = tempfile.TemporaryDirectory(dir=self.root.parent)
+        self.addCleanup(out.cleanup)
+        work = Path(out.name)
+        (work / "database").mkdir()
+        db = database.connect(work / "database" / "media.db")
+        try:
+            self.assertEqual(scanner.scan(db, self.root, self.exe)[1], {"indexed": 1})
+        finally:
+            db.close()
+        item = library.snapshot(work)[0][0]
+        self.assertEqual((item["kind"], item["orientation"]), ("Photo", "Vertical"))
+        loc = item["locations"][0]
+        self.assertEqual((loc["camera"], loc["place"]), ("Model X", "Harbor"))
+        self.assertEqual(thumbnails.generate(self.root, work, self.exe.with_name("ffmpeg.exe"))["created"], 1)
+        with Image.open(work / "thumbnails" / (item["sha256"] + ".jpg")) as image:
+            self.assertGreater(image.height, image.width)
+        self.assertEqual(original, path.read_bytes())
+
     def test_overlap(self):
         sub = self.root / "child"
         sub.mkdir()

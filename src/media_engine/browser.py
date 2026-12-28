@@ -59,7 +59,7 @@ def preview(a):
         return None
 
 
-@st.dialog("Clip details", width="large")
+@st.dialog("Media details", width="large")
 def inspect(a):
     st.text(filename(a))
     left, right = st.columns(2)
@@ -68,11 +68,13 @@ def inspect(a):
         left.image(image, width="stretch")
     else:
         left.info("No cached preview")
-    right.metric("Duration", duration(a["duration_us"]))
-    right.text(f"{resolution(a)}  ·  {fps(a)}\n{size(a['size_bytes'])}\n"
+    right.metric(a["kind"], a["orientation"])
+    timing = f"{duration(a['duration_us'])}  ·  {fps(a)}" if a["kind"] == "Video" else "Still image"
+    right.text(f"{resolution(a)}  ·  {timing}\n{size(a['size_bytes'])}\n"
                f"Recorded: {a['creation_time'] or 'Unknown'}\nIndexed (UTC): {a['indexed_at']}")
     st.subheader("Locations")
     for loc in a["locations"]:
+        st.text(f"Camera: {loc['camera']} ({loc['camera_source']})  ·  Location: {loc['place']} (folder)")
         st.code(loc["absolute_path"], language=None)
         st.text(f"Folder hint: {loc['folder_hint']}  ·  Last seen (UTC): {loc['last_seen_at']}")
     st.subheader("Streams")
@@ -89,13 +91,15 @@ def card(a):
     if image:
         encoded = base64.b64encode(image).decode()
         picture = f'<img alt="Clip preview" src="data:image/jpeg;base64,{encoded}">'
-    codec = (a.get("video", {}).get("codec_name") or "Unknown").upper()
+    stamp = duration(a["duration_us"]) if a["kind"] == "Video" else "Photo"
+    cameras = ", ".join(dict.fromkeys(l["camera"] for l in a["locations"]))
+    places = ", ".join(dict.fromkeys(l["place"] for l in a["locations"]))
     with st.container(border=True):
-        st.html(f"""<div class="clip">{picture}<span class="stamp">{duration(a['duration_us'])}</span></div>
+        st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
             <div class="name">{escape(filename(a))}</div>
-            <div class="desc">{resolution(a)} &nbsp; · &nbsp; {fps(a)} &nbsp; · &nbsp; {escape(codec)}</div>
-            <div class="desc">{size(a['size_bytes'])} &nbsp; · &nbsp; {len(a['locations'])} location{"s" if len(a["locations"]) != 1 else ""}</div>""")
-        if st.button("Inspect clip", key=f"clip_{a['id']}", width="stretch"):
+            <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
+            <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>""")
+        if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
 
 
@@ -126,31 +130,36 @@ def browse(duplicates):
     if not subset:
         st.info("No duplicate locations found." if duplicates else "No footage indexed yet.")
         return
-    first, second, third, fourth = st.columns(4)
-    first.metric("Unique clips", len(subset))
-    second.metric("Duration · mm:ss", duration(sum(a["duration_us"] or 0 for a in subset)))
-    third.metric("Unique media", size(sum(a["size_bytes"] for a in subset)))
-    fourth.metric("Recorded paths", sum(len(a["locations"]) for a in subset))
-    query = st.text_input("Search", placeholder="Search filenames, folders, codecs or hashes",
-                          label_visibility="collapsed")
     with st.sidebar:
         st.divider()
         st.subheader("Filters")
-        folders = st.multiselect("Folder hints", sorted({l["folder_hint"] for a in subset for l in a["locations"]}))
-        dims = st.multiselect("Resolution", sorted({resolution(a) for a in subset}))
-        codecs = st.multiselect("Video codec", sorted({a["video"]["codec_name"] for a in subset
-                                                       if a.get("video", {}).get("codec_name")}))
+        locations = [loc for a in subset for loc in a["locations"]]
+        cameras = st.multiselect("Camera", sorted({l["camera"] for l in locations}))
+        places = st.multiselect("Location", sorted({l["place"] for l in locations}))
+        orientations = st.multiselect("Orientation", sorted({"Horizontal", "Vertical"} |
+                                                            {a["orientation"] for a in subset}))
+        left, right = st.columns(2)
+        video = left.checkbox("Videos", value=True)
+        photo = right.checkbox("Photos", value=False)
+        st.divider()
         order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed"])
-    items = [a for a in subset if library.matches(a, query)
-             and (not folders or any(l["folder_hint"] in folders for l in a["locations"]))
-             and (not dims or resolution(a) in dims)
-             and (not codecs or a.get("video", {}).get("codec_name") in codecs)]
+    query = st.text_input("Search", placeholder="Search filenames, cameras, locations or hashes",
+                          label_visibility="collapsed")
+    items = [a for a in subset if (video if a["kind"] == "Video" else photo)
+             and (not orientations or a["orientation"] in orientations)
+             and any((not cameras or l["camera"] in cameras) and (not places or l["place"] in places)
+                     for l in a["locations"]) and library.matches(a, query)]
+    first, second, third, fourth = st.columns(4)
+    first.metric("Unique items", len(items))
+    second.metric("Video · mm:ss", duration(sum(a["duration_us"] or 0 for a in items)))
+    third.metric("Unique media", size(sum(a["size_bytes"] for a in items)))
+    fourth.metric("Recorded paths", sum(len(a["locations"]) for a in items))
     if order != "Filename":
         key = {"Longest first":"duration_us","Largest first":"size_bytes","Recently indexed":"indexed_at"}[order]
         items.sort(key=lambda a:a[key] or 0, reverse=True)
     else:
         items.sort(key=lambda a:filename(a).casefold())
-    st.caption(f"{len(items)} of {len(subset)} clips  ·  {order}")
+    st.caption(f"{len(items)} of {len(subset)} items  ·  {order}")
     if not items:
         st.info("No matches. Try a different search or clear the filters.")
     page = st.selectbox("Page", range(1, (len(items)+11)//12+1)) if len(items)>12 else 1
@@ -175,7 +184,7 @@ with st.sidebar:
     st.caption("Local index · Read only")
     if runs:
         st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.3</div>')
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.4</div>')
 if section == "Scan history":
     history()
 else:

@@ -4,7 +4,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-from . import library, safety
+from . import library, photos, safety
 from .hashing import sha256
 
 
@@ -50,7 +50,10 @@ def generate(root, work, exe):
                 with safety.open_media(path) as handle:
                     if sha256(handle) != digest:
                         raise ValueError("Content changed. Rescan first.")
-                    data = extract(exe, path, item["video"]["stream_index"], item["duration_us"])
+                    if item["kind"] == "Photo":
+                        data = photos.inspect(handle, preview=True)
+                    else:
+                        data = extract(exe, path, item["video"]["stream_index"], item["duration_us"])
                 with (folder / (digest + ".jpg")).open("xb") as output:
                     output.write(data)
                 counts["created"] += 1
