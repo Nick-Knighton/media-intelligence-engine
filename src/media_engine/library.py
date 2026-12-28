@@ -77,7 +77,7 @@ def snapshot(work):
 def matches(item, query):
     text = " ".join([item["sha256"], item["format_name"] or "",
                      item["kind"], item["orientation"],
-                     *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "place")),
+                     *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "country", "place", "embedded_camera")),
                      *(s["codec_name"] or "" for s in item["streams"])]).casefold()
     return all(term in text for term in query.casefold().split())
 

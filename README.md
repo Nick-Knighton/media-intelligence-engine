@@ -1,6 +1,6 @@
 # Media Intelligence Engine
 
-Windows V1.5 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V1.6 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. No AI is used.
 
 ## Setup
@@ -119,3 +119,12 @@ Inspect details shows the most recently observed path and a dated UTC
 history. Complete scans mark unobserved paths inside that scope as missing.
 Disconnected drives and other folders stay unverified. Multiple recorded
 paths do not imply that multiple copies are currently online.
+
+## Country and camera groups
+
+A folder named like France - Nov 2026 supplies the Country filter. Select it
+to see nested places, such as Lyon, before the camera folder. Unspecified
+includes media recorded directly under the trip without a named place.
+When a dated country folder is absent the country is Unknown. Location labels
+are inferred from paths. The camera filter groups GoPro models under GoPro,
+and media details retain the embedded model when available.

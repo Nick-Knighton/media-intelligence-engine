@@ -18,6 +18,20 @@ class Inventory(unittest.TestCase):
         self.db = database.connect(":memory:")
         self.addCleanup(self.db.close)
 
+    def test_country_and_camera_group(self):
+        from media_engine.labels import enrich
+        for hint, expected in [
+                ("Footage/France - Nov 2026/GoPro", ("France", "", "GoPro")),
+                ("Footage/France - Nov 2026/Lyon/A7V/Videos", ("France", "Lyon", "A7V")),
+                ("Footage/France - Nov 2026/Air 3/Photos", ("France", "", "Air 3")),
+                ("Footage/Spain - May 2025/Madrid/GoPro", ("Spain", "Madrid", "GoPro"))]:
+            loc = dict(folder_hint=hint, absolute_path=hint + "/test.jpg")
+            tags = {"make":"GoPro", "model":"HERO13 Black"} if hint.endswith("GoPro") else {}
+            enrich({"locations":[loc]}, {}, tags)
+            self.assertEqual((loc["country"], loc["subplace"], loc["camera"]), expected)
+            if tags:
+                self.assertEqual(loc["embedded_camera"], "GoPro HERO13 Black")
+
     def test_labels(self):
         from media_engine.labels import orientation, folders, camera
         self.assertEqual(camera({"make":"Brand\x00", "model":"One\x00"}, {}), "Brand One")

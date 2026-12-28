@@ -3,7 +3,7 @@ import re
 from fractions import Fraction
 from pathlib import PureWindowsPath
 
-BRAND = re.compile(r"^(go[\s_-]?pro|hero\d+|a[679][a-z0-9]*|dji|insta360|sony|canon|nikon|iphone|pixel|samsung|panasonic|fujifilm|olympus|osmo|lumix|blackmagic|camera)(?=\b|[_\d])", re.I)
+BRAND = re.compile(r"^(go[\s_-]?pro|hero\d+|a[679][a-z0-9]*|air\s*\d+|drone|dji|insta360|sony|canon|nikon|iphone|pixel|samsung|panasonic|fujifilm|olympus|osmo|lumix|blackmagic|camera)(?=\b|[_\d])", re.I)
 MEDIA = {"video", "videos", "photo", "photos", "images", "pictures", "clips"}
 SKIP = MEDIA | {"test footage", "footage", "dcim", "raw", "media", "originals", "archive", "backup"}
 
@@ -28,6 +28,26 @@ def folders(hint):
     place = re.sub(r"\s+[-–]\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}$",
                    "", place, flags=re.I)
     return re.sub(r"^go[\s_-]?pro", "GoPro", camera, flags=re.I), place or "Unknown"
+
+
+TRIP = re.compile(
+    r"^(.+?)\s+[-–]\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}$", re.I)
+
+
+def country(hint):
+    parts = PureWindowsPath(hint).parts
+    for part in parts:
+        trip = TRIP.fullmatch(part)
+        if trip:
+            return trip[1].strip()
+    # A root folder may be a region or event. Do not invent a country.
+    return "Unknown"
+
+
+def camera_group(value):
+    if re.match(r"^(?:go[\s_-]?pro(?:\b|hero)|hero\s*\d+)", value, re.I):
+        return "GoPro"
+    return value
 
 
 def camera(tags, stream):
@@ -73,6 +93,7 @@ def enrich(item, stream, tags):
         loc["camera"] = embedded or inferred or fallback or "Unknown"
         loc["camera_source"] = ("Metadata" if embedded else "Folder" if inferred
                                 else "Filename" if fallback else "Unknown")
+        loc["country"] = country(loc["folder_hint"])
         loc["place"] = place
         loc["place_source"] = "Folder" if place != "Unknown" else "Unknown"
         if inferred and embedded and inferred.lower().startswith(embedded.lower() + " "):
@@ -82,3 +103,6 @@ def enrich(item, stream, tags):
             loc["camera"], loc["camera_source"] = correction["camera"], "Manual"
         if correction.get("place"):
             loc["place"], loc["place_source"] = correction["place"], "Manual"
+        loc["camera"] = camera_group(loc["camera"])
+        loc["subplace"] = (loc["place"] if loc["place"] != "Unknown" and
+                           loc["place"].casefold() != loc["country"].casefold() else "")

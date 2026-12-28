@@ -44,6 +44,12 @@ def fps(a):
         return "Unknown fps"
 
 
+def geography(loc):
+    if loc["country"] == "Unknown":
+        return loc["place"]
+    return " › ".join(filter(None, [loc["country"], loc["subplace"]]))
+
+
 def filename(a):
     return PureWindowsPath(a["locations"][0]["absolute_path"]).name
 
@@ -77,7 +83,7 @@ def inspect(a):
     if a.get("correction"):
         st.caption(f"Labels updated (UTC) · {a['correction']['updated_at']}")
     for loc in a["locations"]:
-        st.text(f"Camera: {loc['camera']} ({loc['camera_source']})  ·  Location: {loc['place']} ({loc.get('place_source','Folder')})")
+        st.text(f"Camera: {loc['camera']} ({loc['camera_source']})  ·  Location: {geography(loc)} ({loc.get('place_source','Folder')})")
         if loc.get("status") == "not_seen":
             st.warning("Not found during the last complete scan of this folder.")
         if loc.get("embedded_camera") and loc["embedded_camera"] != loc["camera"]:
@@ -108,7 +114,7 @@ def card(a):
         picture = f'<img alt="Clip preview" src="data:image/jpeg;base64,{encoded}">'
     stamp = duration(a["duration_us"]) if a["kind"] == "Video" else "Photo"
     cameras = a["locations"][0]["camera"]
-    places = a["locations"][0]["place"]
+    places = geography(a["locations"][0])
     with st.container(border=True):
         st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
             <div class="name">{escape(filename(a))}</div>
@@ -151,7 +157,16 @@ def browse(duplicates):
         st.subheader("Filters")
         locations = [loc for a in subset for loc in a["locations"]]
         cameras = st.multiselect("Camera", sorted({l["camera"] for l in locations}))
-        places = st.multiselect("Location", sorted({l["place"] for l in locations}))
+        countries = st.multiselect("Country", sorted({l["country"] for l in locations}))
+        places = []
+        if countries:
+            selected = [l for l in locations if l["country"] in countries]
+            options = sorted({l["subplace"] for l in selected if l["subplace"]})
+            if options:
+                if any(not l["subplace"] for l in selected):
+                    options.append("Unspecified")
+                places = st.multiselect("Place within country", options,
+                                        key="places_" + repr(sorted(countries)))
         orientations = st.multiselect("Orientation", sorted({"Horizontal", "Vertical"} |
                                                             {a["orientation"] for a in subset}))
         left, right = st.columns(2)
@@ -163,7 +178,9 @@ def browse(duplicates):
                           label_visibility="collapsed")
     items = [a for a in subset if (video if a["kind"] == "Video" else photo)
              and (not orientations or a["orientation"] in orientations)
-             and any((not cameras or l["camera"] in cameras) and (not places or l["place"] in places)
+             and any((not cameras or l["camera"] in cameras) and
+                     (not countries or l["country"] in countries) and
+                     (not places or (l["subplace"] or "Unspecified") in places)
                      for l in a["locations"]) and library.matches(a, query)]
     first, second, third, fourth = st.columns(4)
     first.metric("Unique items", len(items))
@@ -200,7 +217,7 @@ with st.sidebar:
     st.caption("Local index · Read only")
     if runs:
         st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.5</div>')
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.6</div>')
 if section == "Scan history":
     history()
 else:
