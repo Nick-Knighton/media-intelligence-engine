@@ -50,7 +50,7 @@ def validate(result):
     return result
 
 
-def run(db):
+def settings():
     model = next((m for m in request("tags")["models"] if m["name"] == MODEL), None)
     if not model or model.get("remote_host") or model.get("remote_model"):
         raise RuntimeError("Install the local Qwen model first")
@@ -58,6 +58,27 @@ def run(db):
     profile = json.dumps(dict(provider="local Ollama", runtime=request("version")["version"],
                               model=MODEL, digest=model["digest"], prompt=PROMPT, options=options,
                               schema=SCHEMA, revision=1), sort_keys=True)
+    return options, profile
+
+
+def infer(frames, options):
+    response = request("chat", dict(model=MODEL, stream=False, format=SCHEMA, think=False,
+                                    options=options, keep_alive="5m",
+                                    messages=[dict(role="user", content=PROMPT, images=frames)]))
+    if not response["message"].get("content") or response.get("done_reason") == "length":
+        raise ValueError("Model returned an incomplete response")
+    result = validate(json.loads(response["message"]["content"]))
+    return result
+
+
+def regenerate(work, a):
+    options, _ = settings()
+    frames = library.sample_list(work,a["visual"]["sample_id"])
+    return infer([base64.b64encode(f["jpeg"]).decode("ascii") for f in frames], options)
+
+
+def run(db):
+    options, profile = settings()
     for sid, asset in db.execute("""SELECT max(id),asset_id FROM sample_sets
                                     GROUP BY asset_id ORDER BY asset_id""").fetchall():
         if db.execute("SELECT 1 FROM visual_analyses WHERE sample_id=? AND profile=?",
@@ -69,12 +90,7 @@ def run(db):
         if not frames:
             raise ValueError("No samples")
         start = time.monotonic()
-        response = request("chat", dict(model=MODEL, stream=False, format=SCHEMA, think=False,
-                                        options=options, keep_alive="5m",
-                                        messages=[dict(role="user", content=PROMPT, images=frames)]))
-        if not response["message"].get("content") or response.get("done_reason") == "length":
-            raise ValueError(f"Model returned an incomplete response for asset {asset}")
-        result = validate(json.loads(response["message"]["content"]))
+        result = infer(frames, options)
         ms = round(1000*(time.monotonic()-start))
         with db:
             db.execute("""INSERT INTO visual_analyses(sample_id,profile,result_json,elapsed_ms)

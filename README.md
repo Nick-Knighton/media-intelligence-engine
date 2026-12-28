@@ -1,6 +1,6 @@
 # Media Intelligence Engine
 
-Windows V2.2 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V2.5 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. Local video tagging is an optional step after scanning.
 
 ## Setup
@@ -196,4 +196,44 @@ $env:PYTHONPATH = 'src'
 
 The model digest, runtime, prompt and settings identify cached analyses.
 Completed clips remain available after interruption. Run the same command to
-resume. The browser never initiates model inference.
+resume. Explicit regeneration in Media details calls the local model.
+
+## V2.3–2.5 · Review, visual search and wildlife
+
+Install project dependencies in the browser environment with
+`python -m pip install -e .`. Use the parent of the configured Ollama model
+directory for the following sibling folders. Download the pinned files from
+Hugging Face once and verify the published sizes and LFS hashes.
+
+* SigLIP2 — google/siglip2-base-patch16-224 at 75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2.
+  Include model.safetensors, tokenizer.model, tokenizer.json and JSON configs.
+* BioCLIP2 — imageomics/bioclip-2 at 2957b322090f9cb17ae72c71981c7218a28d81e0.
+  Include open_clip_model.safetensors and open_clip_config.json. Place
+  txt_emb_species.npy and txt_emb_species.json from the embeddings folder of
+  imageomics/TreeOfLife-200M at 5f2dc493b3dc0e544438a04038ab15faa646b749 here too.
+
+After tagging, run the following in the project environment.
+
+```powershell
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe -B -m media_engine.intelligence
+```
+
+This uses cached samples or a thumbnail. Rebuild after sampling or editing
+Animals. Cached results resume by content hash, sample set and model revision.
+Visual similarity ranks each item by its best frame. Keywords use the reviewed
+description and tags. Browse locally and open Inspect details to approve, edit,
+regenerate or reset. Add shared tags changes only the selected items.
+Back up catalog.sqlite with the workspace while closed. It contains reviews and
+derived results. Reset removes the saved review and reveals the original tags.
+The browser leaves the inventory read-only.
+
+BioCLIP runs only for animal-tagged items on samples where the animal prompt
+outranks background and people prompts. This heuristic can miss small animals
+or admit false positives. A suggestion requires at least two votes and a strict
+majority of selected frames. Frame votes are not confidence estimates. Species
+labels cannot resolve gorilla subspecies. Check field notes before adding tags.
+
+For optional silent previews run the same restricted worker as for thumbnails
+with the preview command. Each MP4 covers up to the first 30 seconds and stays
+under the workspace thumbnails folder. The browser never opens source media.

@@ -1,0 +1,164 @@
+"""Presentation and review of cached material only."""
+from datetime import datetime
+from calendar import month_abbr
+from html import escape
+import json
+import streamlit as st
+from . import catalog, library, vision
+
+
+def date(value, utc=False):
+    if not value:
+        return "Unknown"
+    try:
+        dt = datetime.fromisoformat(value[:10].replace(":","-")+value[10:])
+    except ValueError:
+        return value
+    day = f"{month_abbr[dt.month].upper()} {dt.day}, {dt.year}"
+    zone = dt.tzname() or ("UTC" if utc else "")
+    return day if len(value)<=10 else f"{day} · {dt.hour%12 or 12}:{dt:%M %p} {zone}".rstrip()
+
+
+def tags(label, entries, color):
+    chips = "".join(f'<span style="display:inline-block;background:{color}18;color:{color};'
+                    f'padding:3px 10px;border-radius:8px;margin:2px">{escape(v)}</span>'
+                    for v in dict.fromkeys(entries))
+    st.html(f'<div style="display:grid;grid-template-columns:112px 1fr;align-items:baseline">'
+            f'<b>{label}</b><div>{chips or "—"}</div></div>')
+
+
+def parse(value):
+    return list(dict.fromkeys(v.strip().lower() for v in value.split(",") if v.strip()))
+
+
+def status(a):
+    return a.get("review",{}).get("status","Unreviewed")
+
+
+def review(work,a):
+    original = a["visual"]["result"]
+    result = catalog.current(a)
+    model = json.loads(a["visual"]["profile"])["model"]
+    label = "Suggested tags" if status(a) in ("Unreviewed","Regenerated") else "Reviewed tags"
+    st.html(f'<h3>{label} <small style="color:#73dfbd;font-size:14px"> · {escape(model)} · {status(a)}</small></h3>')
+    st.text(result["description"])
+    tags("Subjects",result["subjects"]+result["animals"],"#87deff")
+    tags("Actions",result["actions"],"#ffc887")
+    tags("Categories",result["categories"]+result["environment"],"#73dfbd")
+    if catalog.animals(a):
+        info = a.get("species")
+        if info is None:
+            st.caption("Wildlife check pending · Rebuild the local visual index.")
+        elif not info["frames"]:
+            st.caption("Wildlife · No clear animal sample for identification")
+        else:
+            votes = info["votes"]
+            winners = [n for n,v in votes.items() if v >= 2 and v > info["frames"]/2]
+            if winners:
+                tags("Possible ID",winners,"#dcb0ff")
+                st.caption("BioCLIP 2 · Tentative species only. Verify before adding to Animals.")
+            else:
+                st.caption("BioCLIP 2 · Inconclusive species identification")
+    with st.expander("Review or correct tags"):
+        st.caption("Enter comma-separated tags. Only Animals triggers a wildlife check on the next index build.")
+        with st.form("review_"+a["sha256"]+"_"+status(a)):
+            data = {"description":st.text_area("Description",result["description"])}
+            for field in vision.FIELDS:
+                data[field] = parse(st.text_input(field.title(),", ".join(result[field])))
+            if st.form_submit_button("Save & approve", type="primary"):
+                if not data["description"].strip():
+                    st.error("Enter a description first.")
+                else:
+                    catalog.save(work,[(a,"Approved" if data==original else "Corrected",data)])
+                    st.rerun()
+        st.caption("Both actions replace saved edits for this clip. The original suggestion is preserved.")
+        left,right = st.columns(2)
+        if left.button("Reset to original AI"):
+            catalog.save(work,[(a,"Reset",None)])
+            st.rerun()
+        if right.button("Regenerate locally"):
+            try:
+                with st.spinner("Reviewing cached samples…"):
+                    catalog.save(work,[(a,"Regenerated",vision.regenerate(work,a))])
+            except (ValueError, OSError, RuntimeError, KeyError) as exc:
+                st.error(f"Local tagging unavailable. {exc}")
+            else:
+                st.rerun()
+
+
+def bulk(work,items,filename):
+    choices = {a["sha256"]:a for a in items if catalog.current(a)}
+    if not choices:
+        return
+    with st.expander("Add shared tags"):
+        selected = st.multiselect("Select clips", list(choices),
+            format_func=lambda k:f"{filename(choices[k])} · #{choices[k]['id']}")
+        field = st.selectbox("Tag group",vision.FIELDS,format_func=str.title)
+        values = parse(st.text_input("New tags, separated by commas"))
+        if st.button(f"Apply to {len(selected)} clips",disabled=not(selected and values)):
+            updates = []
+            for k in selected:
+                a = choices[k]
+                data = catalog.current(a).copy()
+                data[field] = list(dict.fromkeys(data[field]+values))
+                updates.append((a,"Corrected",data))
+            catalog.save(work,updates)
+            st.rerun()
+
+
+def summary(a,name,spec,timing,size,place,image,work):
+    loc = a["locations"][0]
+    left,right = st.columns([1.45,1],gap="medium")
+    movie = library.movie(work,a["sha256"]) if a["kind"]=="Video" else None
+    if movie:
+        left.video(movie)
+        left.caption("Silent preview · First 30 seconds" if (a["duration_us"] or 0)>30000000 else "Silent preview")
+    elif image:
+        left.image(image,width="stretch")
+    else:
+        left.info("No cached preview")
+    right.html(f"""<div style="overflow-wrap:anywhere;line-height:1.85">
+        <div class="eyebrow">{a['kind'].upper()}</div>
+        <div style="font-weight:750;font-size:clamp(24px,2vw,34px);line-height:1.2;margin:8px 0 14px">{escape(name)}</div>
+        <b style="color:#87deff">{escape(spec)} · {escape(a['orientation'])}</b><br>
+        {escape(timing)}<br>{size}<br>
+        <b style="color:#73dfbd">{escape(place)} · {escape(loc['camera'])}</b><br>
+        <small style="color:#bfcbda">{escape(date(a['creation_time']))}</small></div>""")
+    if catalog.current(a):
+        review(work,a)
+
+
+def metadata(a,geography,show_shots):
+    loc = a["locations"][0]
+    st.markdown("**Last known file location**")
+    st.code(loc["absolute_path"],language=None)
+    st.caption("Last seen · "+date(loc["last_seen_at"],True))
+    if loc.get("status")=="not_seen":
+        st.warning("Missing during the last complete scan.")
+    with st.expander("Folder history"):
+        for h in a.get("history",[]):
+            st.text(h["observed_path"])
+            st.caption(f"First seen · {date(h['first_seen'],True)}    /    Last seen · {date(h['last_seen'],True)}")
+        for l in a["locations"][1:]:
+            st.text(l["absolute_path"])
+    with st.expander("Technical details & analysis"):
+        st.caption(f"Indexed · {date(a['indexed_at'],True)} · {a['format_name']}")
+        for l in a["locations"]:
+            st.text(f"{geography(l)} ({l.get('place_source','Folder')}) · {l['camera']} ({l['camera_source']})")
+            st.caption(f"Folder · {l['folder_hint']} · Embedded camera · {l.get('embedded_camera') or 'Unknown'}")
+        if a.get("correction"):
+            st.caption("Labels updated · "+date(a["correction"]["updated_at"],True))
+        if a.get("review"):
+            st.caption("Review updated · "+date(a["review"]["updated"],True))
+        if a.get("visual",{}).get("result"):
+            st.caption(f"Original analysis · {date(a['visual']['created_at'],True)} · {a['visual']['elapsed_ms']/1000:.1f}s")
+            st.json(a["visual"]["result"],expanded=False)
+        if a.get("species"):
+            st.caption("BioCLIP 2 · Unverified top matches by frame count")
+            st.json(a["species"],expanded=False)
+        st.dataframe(a["streams"],hide_index=True,width="stretch")
+        st.caption("SHA-256 · To correct camera or location use python -B edit_labels.py")
+        st.code(a["sha256"],language=None)
+        st.text(a["ffprobe_version"])
+        if a.get("detection"):
+            show_shots(a)

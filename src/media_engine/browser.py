@@ -8,7 +8,8 @@ import sqlite3
 
 import streamlit as st
 
-from media_engine import library
+from media_engine import library, catalog, details, intelligence
+from media_engine.details import date
 
 st.set_page_config(page_title="Media Intelligence · Library", page_icon="🎞️", layout="wide")
 st.html("""
@@ -69,68 +70,18 @@ def preview(a):
 
 @st.dialog("Media details", width="large")
 def inspect(a):
-    st.text(filename(a))
-    left, right = st.columns(2)
-    image = preview(a)
-    if image:
-        left.image(image, width="stretch")
-    else:
-        left.info("No cached preview")
-    right.metric(a["kind"], a["orientation"])
-    timing = f"{duration(a['duration_us'])}  ·  {fps(a)}" if a["kind"] == "Video" else "Still image"
-    right.text(f"{resolution(a)}  ·  {timing}\n{size(a['size_bytes'])}\n"
-               f"Recorded: {a['creation_time'] or 'Unknown'}\nIndexed (UTC): {a['indexed_at']}")
+    timing = f"{duration(a['duration_us'])} · {fps(a)}" if a["kind"] == "Video" else "Still image"
+    details.summary(a,filename(a),resolution(a),timing,size(a["size_bytes"]),
+                    geography(a["locations"][0]),preview(a),work)
     if a.get("visual"):
-        show_visual(a)
-    if a["kind"] == "Video":
-        with st.expander("Detected scenes"):
-            show_shots(a)
-    st.subheader("Last known file location")
-    st.caption("Paths are dated observations. They can be viewed while a drive is offline.")
-    if a.get("correction"):
-        st.caption(f"Labels updated (UTC) · {a['correction']['updated_at']}")
-    for loc in a["locations"]:
-        st.text(f"Camera: {loc['camera']} ({loc['camera_source']})  ·  Location: {geography(loc)} ({loc.get('place_source','Folder')})")
-        if loc.get("status") == "not_seen":
-            st.warning("Not found during the last complete scan of this folder.")
-        if loc.get("embedded_camera") and loc["embedded_camera"] != loc["camera"]:
-            st.text(f"Camera in source metadata: {loc['embedded_camera']}")
-        st.code(loc["absolute_path"], language=None)
-        st.text(f"Folder hint: {loc['folder_hint']}  ·  Last seen (UTC): {loc['last_seen_at']}")
-    if a.get("history"):
-        with st.expander("File location history · UTC"):
-            st.dataframe([{"Path": h["observed_path"], "First seen": h["first_seen"],
-                           "Last seen": h["last_seen"]} for h in a["history"]],
-                         hide_index=True, width="stretch")
-    st.subheader("Streams")
-    st.dataframe([{k:v for k,v in s.items() if k != "asset_id"} for s in a["streams"]],
-                 hide_index=True, width="stretch")
-    st.caption("SHA-256")
-    st.code(a["sha256"], language=None)
-    st.text(a["ffprobe_version"])
-    with st.expander("Correct camera or filming location"):
-        st.caption("From the project folder, run the local editor. Paste the hash above or a recorded path. Refresh the index after saving.")
-        st.code("python -B edit_labels.py", language="powershell")
-
-
-def show_visual(item):
-    info = item["visual"]
-    result = info["result"]
-    if result:
-        profile = json.loads(info["profile"])
-        st.subheader("Suggested tags")
-        st.caption(f"{profile['model']} · Local · {info['elapsed_ms']/1000:.1f} seconds · Unreviewed")
-        st.text(result["description"])
-        for key in ("animals", "subjects", "actions", "environment", "categories"):
-            if result[key]:
-                st.text(f"{key.title()} · " + ", ".join(result[key]))
-    frames = library.sample_list(work, info["sample_id"])
-    with st.expander(f"Sampled frames · {len(frames)}", expanded=True):
-        for i, frame in enumerate(frames):
-            if i % 3 == 0:
-                cols = st.columns(3)
-            cols[i%3].image(frame["jpeg"], width="stretch",
-                            caption=f"{timestamp(frame['timestamp_us'])} · {frame['reason']}")
+        frames = library.sample_list(work,a["visual"]["sample_id"])
+        with st.expander(f"Sampled frames · {len(frames)}"):
+            for i,frame in enumerate(frames):
+                if i%3 == 0:
+                    cols = st.columns(3)
+                cols[i%3].image(frame["jpeg"],width="stretch",
+                    caption=f"{timestamp(frame['timestamp_us'])} · {frame['reason']}")
+    details.metadata(a,geography,show_shots)
 
 
 def card(a):
@@ -151,10 +102,10 @@ def card(a):
             <div class="name">{escape(filename(a))}</div>
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>
-            <div class="desc">Last seen · {escape(a['locations'][0]['last_seen_at'][:10])}{label}</div>""")
-        description = a.get("visual", {}).get("result", {}).get("description")
+            <div class="desc">Last seen · {escape(date(a['locations'][0]['last_seen_at'],True))}{label}</div>""")
+        description = catalog.current(a).get("description")
         if description:
-            st.html(f'<div class="desc"><b style="color:#73dfbd">AI suggestion</b> · {escape(description)}</div>')
+            st.html(f'<div class="desc"><b style="color:#73dfbd">{details.status(a)}</b> · {escape(description)}</div>')
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
 
@@ -190,7 +141,7 @@ def show_shots(item):
         st.dataframe([{"Scene": i+1, "Start": timestamp(s["start_us"]),
                        "End": timestamp(s["end_us"]), "Start frame": s["start_frame"]}
                       for i,s in enumerate(shots)], hide_index=True, width="stretch")
-        st.caption(f"{run['frame_count']:,} frames · {run['created_at']} UTC")
+        st.caption(f"{run['frame_count']:,} frames · {date(run['created_at'],True)}")
         st.json(json.loads(run["profile"]), expanded=False)
 
 
@@ -235,14 +186,14 @@ def history():
         st.info("No scans yet.")
         return
     run = st.selectbox("Scan", runs, format_func=lambda r:
-        f"#{r['id']}  ·  {r['started_at']}  ·  {r['scan_mode']}  ·  {r['status']}")
+        f"#{r['id']}  ·  {date(r['started_at'],True)}  ·  {r['scan_mode']}  ·  {r['status']}")
     st.text(run["source_root"])
     results = run["results"]
     if st.checkbox("Changes and errors only"):
         results = [r for r in results if r["result"] not in
                    {"indexed", "unchanged", "duplicate", "unsupported", "skipped_link"}]
     if results:
-        st.dataframe(results, hide_index=True, width="stretch")
+        st.dataframe([dict(r,processed_at=date(r["processed_at"],True)) if "processed_at" in r else r for r in results], hide_index=True, width="stretch")
     else:
         st.info("No matching results.")
 
@@ -302,19 +253,36 @@ def browse(duplicates):
         photo = right.checkbox("Photos", value=False, key="photos")
         st.divider()
         order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed"])
+    mode = st.segmented_control("Search mode",["Keywords","Visual similarity"],default="Keywords")
     query = st.text_input("Search", placeholder="Search subjects, actions, tags, filenames or locations",
                           label_visibility="collapsed")
+    semantic = mode == "Visual similarity" and bool(query.strip())
     items = [a for a in subset if (video if a["kind"] == "Video" else photo)
              and (not orientations or a["orientation"] in orientations)
              and any((not cameras or l["camera"] in cameras) and
                      (l["country"], l["subplace"]) in selected
-                     for l in a["locations"]) and library.matches(a, query)]
+                     for l in a["locations"]) and (semantic or library.matches(a, query))]
+    if semantic:
+        if not (work/"catalog.sqlite").exists():
+            st.info("Build the local visual index first.")
+            return
+        count = len(items)
+        try:
+            with st.spinner("Comparing sampled frames locally…"):
+                items = intelligence.rank(work,items,query)
+        except (OSError, ValueError, RuntimeError) as exc:
+            st.error(f"Visual search unavailable. {exc}")
+            return
+        st.caption(f"Best visual match first · {len(items)} of {count} indexed · Weak matches may appear last.")
+    details.bulk(work,items,filename)
     first, second, third, fourth = st.columns(4)
     first.metric("Unique items", len(items))
     second.metric("Video · mm:ss", duration(sum(a["duration_us"] or 0 for a in items)))
     third.metric("Unique media", size(sum(a["size_bytes"] for a in items)))
     fourth.metric("Recorded paths", sum(len(a["locations"]) for a in items))
-    if order != "Filename":
+    if semantic:
+        order = "Visual similarity"
+    elif order != "Filename":
         key = {"Longest first":"duration_us","Largest first":"size_bytes","Recently indexed":"indexed_at"}[order]
         items.sort(key=lambda a:a[key] or 0, reverse=True)
     else:
@@ -333,6 +301,7 @@ def browse(duplicates):
 try:
     work = library.workspace()
     assets, runs = library.snapshot(work)
+    catalog.attach(work,assets)
 except (OSError, ValueError, sqlite3.Error) as exc:
     st.error(f"Cannot read the local index. Check config.toml and run a scan first. {exc}")
     st.stop()
@@ -341,10 +310,10 @@ with st.sidebar:
     st.html('<div class="eyebrow">MEDIA INTELLIGENCE</div>')
     section = st.radio("View", ["Library", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
     st.button("Refresh index", width="stretch")
-    st.caption("Local index · Read only")
+    st.caption("Local library · Originals read-only")
     if runs:
-        st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.2 · PILOT</div>')
+        st.caption(f"Last scan · {date(runs[0]['started_at'],True)}")
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.5 · PILOT</div>')
 if section == "Scenes":
     scene_browser()
 elif section == "Scan history":

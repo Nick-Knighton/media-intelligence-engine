@@ -7,7 +7,7 @@ from . import config, database, scanner
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["scan", "thumbnails", "scenes", "sample"])
+    parser.add_argument("command", choices=["scan", "preview", "thumbnails", "scenes", "sample"])
     parser.add_argument("source", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--previews", action="store_true")
@@ -19,9 +19,9 @@ def main():
     if args.command != "scan" and (args.previews or args.verify):
         parser.error("--previews and --verify apply to scans only")
     root, path, exe = config.load(args.source)
-    if args.command == "thumbnails":
+    if args.command in ("preview", "thumbnails"):
         from .thumbnails import generate
-        counts = generate(root, path.parent.parent, exe.with_name("ffmpeg.exe"))
+        counts = generate(root, path.parent.parent, exe.with_name("ffmpeg.exe"), movies=args.command == "preview")
         print(dict(counts))
         return int(bool(counts["failed"]))
     with closing(database.connect(path)) as db:

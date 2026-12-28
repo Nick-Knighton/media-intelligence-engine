@@ -113,13 +113,27 @@ def snapshot(work):
 
 
 def matches(item, query):
-    result = item.get("visual", {}).get("result", {})
+    from .catalog import current
+    result = current(item)
     words = [v if isinstance(v, str) else " ".join(v) for v in result.values()]
     text = " ".join([*words, item["sha256"], item["format_name"] or "",
                      item["kind"], item["orientation"],
                      *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "country", "place", "embedded_camera")),
                      *(s["codec_name"] or "" for s in item["streams"])]).casefold()
     return all(term in text for term in query.casefold().split())
+
+
+def movie(work, digest):
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("Invalid digest")
+    try:
+        path = safety.local(work / "thumbnails" / (digest + ".mp4"))
+        if path.stat().st_nlink != 1 or path.stat().st_size > 20000000:
+            raise ValueError("Unsafe preview")
+        data = path.read_bytes()
+        return data if data[4:8] == b"ftyp" else None
+    except FileNotFoundError:
+        return None
 
 
 def thumbnail(work, digest):
