@@ -79,8 +79,10 @@ def regenerate(work, a):
 
 def run(db):
     options, profile = settings()
-    for sid, asset in db.execute("""SELECT max(id),asset_id FROM sample_sets
-                                    GROUP BY asset_id ORDER BY asset_id""").fetchall():
+    samples = db.execute("""SELECT max(id),asset_id FROM sample_sets
+                                    GROUP BY asset_id ORDER BY asset_id""").fetchall()
+    for index,(sid,asset) in enumerate(samples):
+        print("ENGINE_PROGRESS", index, len(samples), flush=True)
         if db.execute("SELECT 1 FROM visual_analyses WHERE sample_id=? AND profile=?",
                       (sid,profile)).fetchone():
             print("Cached", asset, flush=True)

@@ -198,6 +198,22 @@ The model digest, runtime, prompt and settings identify cached analyses.
 Completed clips remain available after interruption. Run the same command to
 resume. Explicit regeneration in Media details calls the local model.
 
+## Refreshing from the library
+
+Set the fixed source folder under [refresh] in private config.toml. With no
+source configured, Refresh index only reloads the inventory. With a source,
+it starts a five-stage job for the active workspace. The Windows worker
+uses a low-integrity token for scanning, generating previews and sampling.
+The database and thumbnails output folders must be prepared for that worker.
+Never loosen permissions on footage. Tagging and visual search use only
+cached material. Start the local model service before refreshing.
+
+The bar measures stages and items, not estimated time. The scan reports a
+running count as folders are discovered. The sidebar shows the workspace
+name, inventory filename and last scan timestamp in UTC. Keep the server
+running until the job completes. Retry after fixing a failed stage to reuse
+cached work. A single server shares the active job across sessions.
+
 ## V2.3–2.5 · Review, visual search and wildlife
 
 Install project dependencies in the browser environment with

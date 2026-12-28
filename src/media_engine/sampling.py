@@ -81,10 +81,13 @@ def run(db, root, work, exe):
                               ffmpeg=metadata.execute(exe,"-version").splitlines()[0],
                               opencv=cv2.__version__), sort_keys=True)
     counts = Counter()
-    for item in library.snapshot(work)[0]:
+    items = library.snapshot(work)[0]
+    items = [a for a in items if a["kind"]=="Video"]
+    for index,item in enumerate(items):
+        print('ENGINE_PROGRESS', index, len(items), flush=True)
         paths = [Path(loc["absolute_path"]) for loc in item["locations"]]
         paths = [p for p in paths if p.is_relative_to(root)]
-        if not paths or item["kind"] != "Video":
+        if not paths:
             continue
         if db.execute("SELECT id FROM sample_sets WHERE asset_id=? AND profile=?",
                       (item["id"],profile)).fetchone():

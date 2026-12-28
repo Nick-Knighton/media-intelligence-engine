@@ -47,14 +47,16 @@ def generate(root, work, exe, movies=False):
     folder.mkdir(exist_ok=True)
     folder = safety.local(folder)
     counts = Counter()
-    for item in library.snapshot(work)[0]:
+    items = library.snapshot(work)[0]
+    if movies:
+        items = [a for a in items if a["kind"]=="Video"]
+    for index,item in enumerate(items):
+        print('ENGINE_PROGRESS', index, len(items), flush=True)
         paths = [Path(l["absolute_path"]) for l in item["locations"]]
         paths = [p for p in paths if p.is_relative_to(root)]
         if not paths:
             continue
         digest = item["sha256"]
-        if movies and item["kind"] != "Video":
-            continue
         if (library.movie if movies else library.thumbnail)(work, digest):
             counts["cached"] += 1
             continue

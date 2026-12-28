@@ -136,7 +136,8 @@ def build():
     items = library.snapshot(work)[0]
     catalog.attach(work,items)
     with catalog.connect(work,True) as db:
-        for a in items:
+        for index,a in enumerate(items):
+            print('ENGINE_PROGRESS', index, len(items), flush=True)
             blob = catalog.cached(db,a,key(a))
             eligible = bool(catalog.animals(a)) and "species" not in a
             if blob and not eligible:

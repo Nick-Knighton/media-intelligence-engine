@@ -5,6 +5,8 @@ from fractions import Fraction
 from html import escape
 from pathlib import PureWindowsPath
 import sqlite3
+import time
+from media_engine import refresh
 
 import streamlit as st
 
@@ -298,6 +300,44 @@ def browse(duplicates):
             card(a)
 
 
+def refresh_panel(work,runs):
+    engine = refresh.engine
+    enabled = refresh.configured()
+    active = engine.state.running
+    if st.button("Refresh index",width="stretch",disabled=active):
+        if enabled:
+            engine.start()
+            st.rerun()
+    if not enabled:
+        st.caption("Reload only · Configure a refresh source to scan.")
+
+    @st.fragment(run_every=1 if active else None)
+    def progress():
+        state = engine.state
+        if active != state.running or (not active and state.generation != snapshot_generation):
+            st.rerun()
+        if state.running:
+            elapsed = int(time.monotonic()-state.started)
+            st.progress(state.progress,text=f"{state.label} · {elapsed//60}:{elapsed%60:02d}")
+        elif state.error:
+            st.error(f"Stopped at {state.label}")
+            st.text(state.error)
+            if "Tagging video" in state.label:
+                st.caption("Check the local model service (serve_vision.py), then retry. Cached work is kept.")
+        elif state.progress:
+            st.progress(1.0,text=state.label)
+    progress()
+    st.markdown("**Database**")
+    st.text(f"{work.name} / media.db")
+    if runs:
+        run = runs[0]
+        stamp = run.get("completed_at") or run["started_at"]
+        st.caption(f"Last scan · {run['status']}")
+        st.text(date(stamp,True))
+    st.caption("Originals read-only")
+
+
+snapshot_generation = refresh.engine.state.generation
 try:
     work = library.workspace()
     assets, runs = library.snapshot(work)
@@ -309,10 +349,7 @@ except (OSError, ValueError, sqlite3.Error) as exc:
 with st.sidebar:
     st.html('<div class="eyebrow">MEDIA INTELLIGENCE</div>')
     section = st.radio("View", ["Library", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
-    st.button("Refresh index", width="stretch")
-    st.caption("Local library · Originals read-only")
-    if runs:
-        st.caption(f"Last scan · {date(runs[0]['started_at'],True)}")
+    refresh_panel(work,runs)
 st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.5 · PILOT</div>')
 if section == "Scenes":
     scene_browser()
