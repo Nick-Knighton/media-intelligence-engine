@@ -14,6 +14,30 @@ class Browser(unittest.TestCase):
         with self.assertRaises(ValueError):
             library.thumbnail(Path.cwd(), "../test")
 
+    def test_locations_across_countries(self):
+        clips = []
+        for i, (country, place) in enumerate([("France", "City"), ("France", "Lyon"),
+                                                ("Spain", "City"), ("Italy", "")]):
+            loc = dict(camera="GoPro", embedded_camera="", country=country, subplace=place,
+                       place=place or country, last_seen_at="2025", absolute_path=f"{i}.mp4")
+            clips.append(dict(id=i, kind="Video", orientation="Horizontal", sha256=str(i)*64,
+                              locations=[loc], streams=[], format_name="mov",
+                              duration_us=1000000, size_bytes=100))
+        with patch.object(library, "workspace", return_value=Path.cwd()), \
+             patch.object(library, "snapshot", return_value=(clips, [])), \
+             patch.object(library, "thumbnail", return_value=None):
+            app = AppTest.from_file(str(Path("src/media_engine/browser.py").resolve())).run()
+            self.assertEqual([c.label for c in app.checkbox[:6]],
+                             ["France", "City", "Lyon", "Italy", "Spain", "City"])
+            app.checkbox[1].uncheck().run()
+            self.assertFalse(app.checkbox[0].value)
+            self.assertTrue(app.checkbox[5].value)
+            app.checkbox[3].uncheck().run()
+            self.assertEqual(app.metric[0].value, "2")
+            app.checkbox[0].check().run()
+            self.assertEqual(app.metric[0].value, "3")
+            self.assertFalse(app.checkbox[3].value)
+
     def test_browse(self):
         video = dict(codec_name="hevc", width=640, height=480, avg_frame_rate="30/1")
         location = dict(camera="GoPro", camera_source="Metadata", country="France", subplace="City", embedded_camera="GoPro", place="City", folder_hint="City", last_seen_at="2025", absolute_path="City/One.mp4")
@@ -32,17 +56,20 @@ class Browser(unittest.TestCase):
             self.assertTrue(app.info)
             app.text_input[0].set_value("two hevc").run()
             app.multiselect[0].select("GoPro").run()
-            app.multiselect[1].select("France").run()
-            self.assertEqual(app.multiselect[2].label, "Place within country")
-            app.multiselect[2].select("City").run()
+            self.assertEqual([c.label for c in app.checkbox[:2]], ["France", "City"])
+            app.checkbox[0].uncheck().run()
+            self.assertFalse(app.checkbox[1].value)
+            self.assertEqual(app.metric[0].value, "0")
+            app.checkbox[1].check().run()
+            self.assertTrue(app.checkbox[0].value)
             self.assertEqual(app.metric[0].value, "1")
             app.text_input[0].set_value("").run()
-            app.checkbox[1].check().run()
+            app.checkbox(key="photos").check().run()
             self.assertEqual(app.metric[0].value, "2")
-            app.checkbox[0].uncheck().run()
+            app.checkbox(key="videos").uncheck().run()
             self.assertEqual(app.metric[0].value, "1")
-            app.checkbox[0].check().run()
-            app.multiselect[3].select("Horizontal").run()
+            app.checkbox(key="videos").check().run()
+            app.multiselect[1].select("Horizontal").run()
             self.assertEqual(app.metric[0].value, "1")
             app.button(key="clip_1").click().run()
             self.assertFalse(app.exception)

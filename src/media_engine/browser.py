@@ -14,6 +14,7 @@ st.html("""
 <style>
 .stMainBlockContainer {max-width:1580px;padding:3.1rem clamp(1rem,3vw,4rem)}
 [data-testid="stMetricValue"] {font-size:clamp(20px,2.5vw,32px)}
+[class*="st-key-places_"] {padding-left:1.35rem;border-left:1px solid #425363;margin-left:.55rem}
 .eyebrow {color:#73dfbd;letter-spacing:.16em;font:600 12px monospace}
 .clip {width:100%;aspect-ratio:1.18;background:#090d11;border-radius:9px;
        display:grid;place-items:center;position:relative;overflow:hidden;color:#a3adbd}
@@ -144,6 +145,40 @@ def history():
         st.info("No matching results.")
 
 
+def toggle_country(parent, children):
+    for key in children:
+        st.session_state[key] = st.session_state[parent]
+
+
+def sync_country(parent, children):
+    st.session_state[parent] = all(st.session_state[k] for k in children)
+
+
+def location_filter(locations, section):
+    tree = {}
+    for loc in locations:
+        tree.setdefault(loc["country"], set()).add(loc["subplace"])
+    selected = set()
+    st.markdown("**Location**")
+    for index, country in enumerate(sorted(tree, key=str.casefold)):
+        places = sorted(tree[country], key=lambda p: (not p, p.casefold()))
+        parent = repr((section, country))
+        keys = {p: repr((section, country, p)) for p in places}
+        children = list(keys.values()) if places != [""] else []
+        checked = st.checkbox(country, value=True, key=parent,
+                              on_change=toggle_country, args=(parent, children))
+        if not children:
+            if checked:
+                selected.add((country, ""))
+            continue
+        with st.container(key=f"places_{index}", gap="small"):
+            for place, key in keys.items():
+                if st.checkbox(place or "Unspecified", value=True, key=key,
+                               on_change=sync_country, args=(parent, children)):
+                    selected.add((country, place))
+    return selected
+
+
 def browse(duplicates):
     st.title("Duplicate locations" if duplicates else "Footage library")
     subset = [a for a in assets if not duplicates or len(a["locations"]) > 1]
@@ -157,21 +192,12 @@ def browse(duplicates):
         st.subheader("Filters")
         locations = [loc for a in subset for loc in a["locations"]]
         cameras = st.multiselect("Camera", sorted({l["camera"] for l in locations}))
-        countries = st.multiselect("Country", sorted({l["country"] for l in locations}))
-        places = []
-        if countries:
-            selected = [l for l in locations if l["country"] in countries]
-            options = sorted({l["subplace"] for l in selected if l["subplace"]})
-            if options:
-                if any(not l["subplace"] for l in selected):
-                    options.append("Unspecified")
-                places = st.multiselect("Place within country", options,
-                                        key="places_" + repr(sorted(countries)))
+        selected = location_filter(locations, duplicates)
         orientations = st.multiselect("Orientation", sorted({"Horizontal", "Vertical"} |
                                                             {a["orientation"] for a in subset}))
         left, right = st.columns(2)
-        video = left.checkbox("Videos", value=True)
-        photo = right.checkbox("Photos", value=False)
+        video = left.checkbox("Videos", value=True, key="videos")
+        photo = right.checkbox("Photos", value=False, key="photos")
         st.divider()
         order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed"])
     query = st.text_input("Search", placeholder="Search filenames, cameras, locations or hashes",
@@ -179,8 +205,7 @@ def browse(duplicates):
     items = [a for a in subset if (video if a["kind"] == "Video" else photo)
              and (not orientations or a["orientation"] in orientations)
              and any((not cameras or l["camera"] in cameras) and
-                     (not countries or l["country"] in countries) and
-                     (not places or (l["subplace"] or "Unspecified") in places)
+                     (l["country"], l["subplace"]) in selected
                      for l in a["locations"]) and library.matches(a, query)]
     first, second, third, fourth = st.columns(4)
     first.metric("Unique items", len(items))
@@ -194,7 +219,7 @@ def browse(duplicates):
         items.sort(key=lambda a:filename(a).casefold())
     st.caption(f"{len(items)} of {len(subset)} items  ·  {order}")
     if not items:
-        st.info("No matches. Try a different search or clear the filters.")
+        st.info("Select a country or place." if not selected else "No matches. Try a different search or clear the filters.")
     page = st.selectbox("Page", range(1, (len(items)+11)//12+1)) if len(items)>12 else 1
     for i, a in enumerate(items[(page-1)*12:page*12]):
         if i % 3 == 0:
@@ -217,7 +242,7 @@ with st.sidebar:
     st.caption("Local index · Read only")
     if runs:
         st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.6</div>')
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.6.1</div>')
 if section == "Scan history":
     history()
 else:

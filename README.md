@@ -122,8 +122,10 @@ paths do not imply that multiple copies are currently online.
 
 ## Country and camera groups
 
-A folder named like France - Nov 2026 supplies the Country filter. Select it
-to see nested places, such as Lyon, before the camera folder. Unspecified
+The Location checklist starts with every country and place selected.
+Check or uncheck a country to toggle its places together, or mix places
+from different countries. A country is checked when all its places are
+checked. A folder like France - Nov 2026 supplies the country. Unspecified
 includes media recorded directly under the trip without a named place.
 When a dated country folder is absent the country is Unknown. Location labels
 are inferred from paths. The camera filter groups GoPro models under GoPro,
