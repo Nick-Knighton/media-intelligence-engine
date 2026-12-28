@@ -46,3 +46,10 @@ Scene detection runs under the same restricted identity and verifies content
 before decoding. FFmpeg streams downscaled frames into memory. The only stored
 outputs are local database records with timestamps, settings and JPEG previews.
 The browser never invokes media processing.
+
+The sampling worker runs under the restricted source identity. The visual
+tagger reads only cached frames from the active SQLite workspace. Its HTTP
+client connects directly to 127.0.0.1:11440 without proxy or redirect handling.
+Use the dedicated cloud-disabled Ollama server on this port. Other local
+processes can also reach loopback services. The browser is read-only.
+Keep model storage separate from originals and the repository.

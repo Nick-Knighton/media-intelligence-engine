@@ -55,3 +55,20 @@ versions and settings, status, frame count and UTC date. scenes stores the
 start frame, inclusive start, exclusive end and preview. Each successful video
 is committed atomically, so interrupted processing can resume. The browser loads
 only the selected run's preview blobs. Existing V1 databases remain readable.
+
+## V2.1–2.2 · Sampling and visual tags
+
+The worker decodes the primary video stream without audio, sampling at
+half-second intervals or more sparsely to cap candidates at about 240.
+It compares neighboring 96 × 54 grayscale views, retaining 2, 3, 5 or 8
+interval frames according to clip duration, plus up to two separated
+visual-change peaks. Sample timestamps refer to the resampled time grid.
+Camera movement and lighting changes can produce peaks. Brief events and
+small animals can be missed.
+
+sample_sets associates an asset with the sampling revision and tool versions.
+samples stores ordered timestamps, selection reason, motion score and JPEG.
+visual_analyses stores local structured output, elapsed time, model digest,
+prompt, provider, runtime and settings. All three tables are workspace-only.
+The browser joins the newest sample set with its latest analysis. Manual
+camera and place metadata remain separate from generated suggestions.

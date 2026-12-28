@@ -14,6 +14,6 @@ cached results. Document behavior and run tests. Preserve user work.
   Obtain explicit approval before sending media or metadata anywhere or incurring costs.
 
 ## Current scope
-Through V2.0 with deterministic local shot detection and V1.6 with grouped camera names and nested country/place filters, with offline label corrections, dated file history, Sony ARW and Insta360 indexing, including EXIF photo indexing and inferred library labels. Maintain safe indexing, hash-verified FFmpeg previews, library reports
+Through V2.2 with local sampling and Ollama video tagging, plus V2.0 with deterministic local shot detection and V1.6 with grouped camera names and nested country/place filters, with offline label corrections, dated file history, Sony ARW and Insta360 indexing, including EXIF photo indexing and inferred library labels. Maintain safe indexing, hash-verified FFmpeg previews, library reports
 and the read-only localhost Streamlit browser. Separate folder hints from GPS.
-No AI, transcription, production pipelines or Resolve integration.
+Only explicit local inference on cached samples. Never send media to external models. No transcription, production pipelines or Resolve integration.

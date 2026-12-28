@@ -21,6 +21,14 @@ def _database(work):
     return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
 
 
+def sample_list(work, sample_id):
+    with closing(_database(work)) as db:
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute("""
+            SELECT timestamp_us,reason,motion,jpeg FROM samples
+            WHERE sample_id=? ORDER BY timestamp_us""", (sample_id,))]
+
+
 def shot_list(work, run_id):
     with closing(_database(work)) as db:
         db.row_factory = sqlite3.Row
@@ -86,6 +94,16 @@ def snapshot(work):
                 ) last ON last.latest=r.id"""):
                 if row["asset_id"] in assets:
                     assets[row["asset_id"]]["detection"] = dict(row)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sample_sets'").fetchone():
+            for row in db.execute("""
+                SELECT s.asset_id,s.id sample_id,v.created_at,v.profile,v.result_json,v.elapsed_ms
+                FROM sample_sets s LEFT JOIN visual_analyses v ON v.id=(
+                    SELECT max(id) FROM visual_analyses WHERE sample_id=s.id)
+                ORDER BY s.id"""):
+                if row["asset_id"] in assets:
+                    entry = dict(row)
+                    entry["result"] = json.loads(entry.pop("result_json") or "{}")
+                    assets[row["asset_id"]]["visual"] = entry
         runs = [dict(r, results=[]) for r in db.execute("SELECT * FROM scan_runs ORDER BY id DESC")]
         by_id = {r["id"]:r for r in runs}
         for row in db.execute("""SELECT scan_id,observed_path,result,error_message,processed_at
@@ -95,7 +113,9 @@ def snapshot(work):
 
 
 def matches(item, query):
-    text = " ".join([item["sha256"], item["format_name"] or "",
+    result = item.get("visual", {}).get("result", {})
+    words = [v if isinstance(v, str) else " ".join(v) for v in result.values()]
+    text = " ".join([*words, item["sha256"], item["format_name"] or "",
                      item["kind"], item["orientation"],
                      *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "country", "place", "embedded_camera")),
                      *(s["codec_name"] or "" for s in item["streams"])]).casefold()

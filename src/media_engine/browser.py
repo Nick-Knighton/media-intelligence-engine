@@ -80,6 +80,8 @@ def inspect(a):
     timing = f"{duration(a['duration_us'])}  ·  {fps(a)}" if a["kind"] == "Video" else "Still image"
     right.text(f"{resolution(a)}  ·  {timing}\n{size(a['size_bytes'])}\n"
                f"Recorded: {a['creation_time'] or 'Unknown'}\nIndexed (UTC): {a['indexed_at']}")
+    if a.get("visual"):
+        show_visual(a)
     if a["kind"] == "Video":
         with st.expander("Detected scenes"):
             show_shots(a)
@@ -111,6 +113,26 @@ def inspect(a):
         st.code("python -B edit_labels.py", language="powershell")
 
 
+def show_visual(item):
+    info = item["visual"]
+    result = info["result"]
+    if result:
+        profile = json.loads(info["profile"])
+        st.subheader("Suggested tags")
+        st.caption(f"{profile['model']} · Local · {info['elapsed_ms']/1000:.1f} seconds · Unreviewed")
+        st.text(result["description"])
+        for key in ("animals", "subjects", "actions", "environment", "categories"):
+            if result[key]:
+                st.text(f"{key.title()} · " + ", ".join(result[key]))
+    frames = library.sample_list(work, info["sample_id"])
+    with st.expander(f"Sampled frames · {len(frames)}", expanded=True):
+        for i, frame in enumerate(frames):
+            if i % 3 == 0:
+                cols = st.columns(3)
+            cols[i%3].image(frame["jpeg"], width="stretch",
+                            caption=f"{timestamp(frame['timestamp_us'])} · {frame['reason']}")
+
+
 def card(a):
     image = preview(a)
     picture = "Preview pending"
@@ -130,6 +152,9 @@ def card(a):
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>
             <div class="desc">Last seen · {escape(a['locations'][0]['last_seen_at'][:10])}{label}</div>""")
+        description = a.get("visual", {}).get("result", {}).get("description")
+        if description:
+            st.html(f'<div class="desc"><b style="color:#73dfbd">AI suggestion</b> · {escape(description)}</div>')
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
 
@@ -277,7 +302,7 @@ def browse(duplicates):
         photo = right.checkbox("Photos", value=False, key="photos")
         st.divider()
         order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed"])
-    query = st.text_input("Search", placeholder="Search filenames, cameras, locations or hashes",
+    query = st.text_input("Search", placeholder="Search subjects, actions, tags, filenames or locations",
                           label_visibility="collapsed")
     items = [a for a in subset if (video if a["kind"] == "Video" else photo)
              and (not orientations or a["orientation"] in orientations)
@@ -319,7 +344,7 @@ with st.sidebar:
     st.caption("Local index · Read only")
     if runs:
         st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.0</div>')
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.2 · PILOT</div>')
 if section == "Scenes":
     scene_browser()
 elif section == "Scan history":

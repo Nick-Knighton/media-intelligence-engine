@@ -1,7 +1,7 @@
 # Media Intelligence Engine
 
-Windows V2.0 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
-with FFprobe. FFmpeg can generate one cached preview per asset. No AI is used.
+Windows V2.2 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+with FFprobe. FFmpeg can generate one cached preview per asset. Local video tagging is an optional step after scanning.
 
 ## Setup
 
@@ -65,7 +65,7 @@ or five seconds in, whichever comes first. The first frame is a fallback.
 Previews use thumbnails/<sha256>.jpg inside the workspace. Existing valid
 previews are reused across copies without rereading footage. Missing previews
 do not prevent browsing. Refresh the index in the sidebar after changes.
-Scanning and thumbnail creation do not run scene detection. No AI services are used.
+Scanning and thumbnail creation do not run scene detection. Both operations work without a model.
 
 ## Media labels and filters
 
@@ -158,3 +158,42 @@ Run the ordinary scanner after moving or replacing media, and use scan --verify
 for a full integrity check. Detection cache hits do not verify source files.
 
 [Roadmap](docs/roadmap.md)
+
+## V2.1–2.2 · Local video tagging pilot
+
+The library can search stored descriptions, animals, activities, settings and
+categories without Ollama running. Open Inspect details to compare unreviewed
+suggestions with the sampled frames. Search matches words, not semantic similarity.
+Treat species, counts and actions as hypotheses. Photos are indexed separately
+and are never submitted by this video workflow.
+
+1. Use the project environment with the dependencies in pyproject.toml.
+   Under the restricted processing identity, run the following from the project root
+   after indexing a folder. This verifies each uncached video and saves JPEGs to
+   the workspace database. Scene detection is optional.
+
+```powershell
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe -B -m media_engine sample 'E:\Test Clips'
+```
+
+2. Configure [vision] in private config.toml. Start the trusted local runtime
+   with `python -B serve_vision.py` if it is not already running. This binds
+   the loopback interface on port 11440 with cloud features disabled. If the
+   model is missing, point OLLAMA_HOST at 127.0.0.1:11440 in another terminal
+   and run the matching Ollama client's pull command for qwen3-vl:4b-instruct.
+   Model download needs internet. Cached inference runs locally.
+
+3. In another terminal use the following to process the **latest sample set
+   for every sampled video in the active database**. The model receives only
+   the sampled images and a fixed prompt. No source paths, filenames or sound
+   are passed to the model. Refresh the browser after processing.
+
+```powershell
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe -B -m media_engine.vision
+```
+
+The model digest, runtime, prompt and settings identify cached analyses.
+Completed clips remain available after interruption. Run the same command to
+resume. The browser never initiates model inference.

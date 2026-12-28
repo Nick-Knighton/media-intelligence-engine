@@ -48,3 +48,18 @@ CREATE TABLE IF NOT EXISTS scenes (
  end_us INTEGER NOT NULL CHECK(end_us>start_us), preview BLOB NOT NULL,
  PRIMARY KEY(run_id,start_frame)
 );
+CREATE TABLE IF NOT EXISTS sample_sets (
+ id INTEGER PRIMARY KEY, asset_id INTEGER NOT NULL REFERENCES media_assets,
+ profile TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(asset_id,profile)
+);
+CREATE TABLE IF NOT EXISTS samples (
+ sample_id INTEGER NOT NULL REFERENCES sample_sets, timestamp_us INTEGER NOT NULL,
+ reason TEXT NOT NULL, motion REAL NOT NULL, jpeg BLOB NOT NULL,
+ PRIMARY KEY(sample_id,timestamp_us)
+);
+CREATE TABLE IF NOT EXISTS visual_analyses (
+ id INTEGER PRIMARY KEY, sample_id INTEGER NOT NULL REFERENCES sample_sets,
+ profile TEXT NOT NULL, result_json TEXT NOT NULL, elapsed_ms INTEGER NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(sample_id,profile)
+);

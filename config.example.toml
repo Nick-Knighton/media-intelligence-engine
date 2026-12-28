@@ -1,2 +1,6 @@
 workspace = 'D:\Media Intelligence Workspace'
 ffprobe = 'C:\Tools\ffmpeg\bin\ffprobe.exe'
+
+[vision]
+ollama = 'D:\Models\Runtime\ollama.exe'
+models = 'D:\Models\Ollama'
