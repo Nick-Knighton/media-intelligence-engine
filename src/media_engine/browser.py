@@ -1,4 +1,4 @@
-"""Run through Streamlit. No source media access or indexing controls."""
+"""Run through Streamlit. Only the restricted worker opens original footage."""
 import base64
 import json
 from fractions import Fraction
@@ -20,6 +20,14 @@ st.html("""
 [data-testid="stMetricValue"] {font-size:clamp(20px,2.5vw,32px)}
 [class*="st-key-places_"] {padding-left:1.35rem;border-left:1px solid #425363;margin-left:.55rem}
 .eyebrow {color:#73dfbd;letter-spacing:.16em;font:600 12px monospace}
+[data-testid="stSidebarHeader"] {display:flex;align-items:center;justify-content:space-between;
+    padding:0 1rem 0 1.5rem;min-height:3.2rem;height:auto}
+[data-testid="stSidebarHeader"]::before {content:"MEDIA INTELLIGENCE";color:#73dfbd;
+    font:600 12px monospace;letter-spacing:.13em}
+[data-testid="stSidebarUserContent"] {padding-top:0!important}
+[data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] {gap:.55rem}
+[data-testid="stSidebar"] .st-key-db_info [data-testid="stVerticalBlock"] {gap:.15rem}
+.filter-title {border-top:1px solid #35404d;padding-top:.65rem;margin-top:.2rem;font-weight:700;font-size:1.15rem}
 .clip {width:100%;aspect-ratio:1.18;background:#090d11;border-radius:9px;
        display:grid;place-items:center;position:relative;overflow:hidden;color:#a3adbd}
 .clip img {position:absolute;width:100%;height:100%;object-fit:contain}
@@ -86,6 +94,13 @@ def inspect(a):
     details.metadata(a,geography,show_shots)
 
 
+def animal_choices(a):
+    tags = set(catalog.animals(a))
+    if any("gorilla" in tag.split() for tag in tags):
+        tags.add("gorilla")
+    return tags
+
+
 def card(a):
     image = preview(a)
     picture = "Preview pending"
@@ -97,14 +112,17 @@ def card(a):
     count = a.get("detection", {}).get("shots")
     if count:
         label = f" · {count} scene" + ("s" if count != 1 else "")
+    animals = ", ".join(v.capitalize() for v in catalog.animals(a))
+    if not animals:
+        animals = "None detected" if catalog.current(a) else "Not analyzed"
     cameras = a["locations"][0]["camera"]
     places = geography(a["locations"][0])
     with st.container(border=True):
         st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
             <div class="name">{escape(filename(a))}</div>
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
-            <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>
-            <div class="desc">Last seen · {escape(date(a['locations'][0]['last_seen_at'],True))}{label}</div>""")
+            <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}{label}</div>
+            <div class="desc"><b style="color:#87deff">Animal:</b> {escape(animals)}</div>""")
         description = catalog.current(a).get("description")
         if description:
             st.html(f'<div class="desc"><b style="color:#73dfbd">{details.status(a)}</b> · {escape(description)}</div>')
@@ -243,23 +261,29 @@ def browse(duplicates):
         st.info("No duplicate locations found." if duplicates else "No footage indexed yet.")
         return
     with st.sidebar:
-        st.divider()
-        st.subheader("Filters")
+        st.html('<div class="filter-title">Filters</div>')
         locations = [loc for a in subset for loc in a["locations"]]
         cameras = st.multiselect("Camera", sorted({l["camera"] for l in locations}))
         selected = location_filter(locations, duplicates)
         orientations = st.multiselect("Orientation", sorted({"Horizontal", "Vertical"} |
                                                             {a["orientation"] for a in subset}))
+        animals = st.multiselect("Animal",sorted({t for a in subset for t in animal_choices(a)}),
+                                 format_func=str.capitalize,placeholder="All animals")
         left, right = st.columns(2)
         video = left.checkbox("Videos", value=True, key="videos")
         photo = right.checkbox("Photos", value=False, key="photos")
         st.divider()
         order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed"])
-    mode = st.segmented_control("Search mode",["Keywords","Visual similarity"],default="Keywords")
-    query = st.text_input("Search", placeholder="Search subjects, actions, tags, filenames or locations",
+    mode = st.segmented_control("Search mode",["Keywords","Visual similarity"],default="Keywords",
+        selection_mode="single",help="Keywords finds every word in saved tags, descriptions or metadata. "
+        "Visual similarity ranks indexed clips and photos by how closely their images match your description.")
+    hint = ("Describe a scene, e.g. a baby gorilla resting in green foliage" if mode=="Visual similarity"
+            else "Search tags, descriptions, cameras, filenames or locations")
+    query = st.text_input("Search", placeholder=hint,
                           label_visibility="collapsed")
     semantic = mode == "Visual similarity" and bool(query.strip())
     items = [a for a in subset if (video if a["kind"] == "Video" else photo)
+             and (not animals or animal_choices(a).intersection(animals))
              and (not orientations or a["orientation"] in orientations)
              and any((not cameras or l["camera"] in cameras) and
                      (l["country"], l["subplace"]) in selected
@@ -327,14 +351,12 @@ def refresh_panel(work,runs):
         elif state.progress:
             st.progress(1.0,text=state.label)
     progress()
-    st.markdown("**Database**")
-    st.text(f"{work.name} / media.db")
-    if runs:
-        run = runs[0]
-        stamp = run.get("completed_at") or run["started_at"]
-        st.caption(f"Last scan · {run['status']}")
-        st.text(date(stamp,True))
-    st.caption("Originals read-only")
+    with st.container(key="db_info"):
+        st.markdown("**Database**")
+        st.text(f"{work.name} / media.db")
+        if runs:
+            run = runs[0]
+            st.text(date(run.get("completed_at") or run["started_at"],True))
 
 
 snapshot_generation = refresh.engine.state.generation
@@ -347,7 +369,6 @@ except (OSError, ValueError, sqlite3.Error) as exc:
     st.stop()
 
 with st.sidebar:
-    st.html('<div class="eyebrow">MEDIA INTELLIGENCE</div>')
     section = st.radio("View", ["Library", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
     refresh_panel(work,runs)
 st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.5 · PILOT</div>')
