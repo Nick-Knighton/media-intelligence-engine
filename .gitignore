@@ -1,0 +1,13 @@
+*
+!*/
+!.gitignore
+!AGENTS.md
+!README.md
+!pyproject.toml
+!config.example.toml
+!docs/*.md
+!src/media_engine/*.py
+!src/media_engine/schema.sql
+!tests/*.py
+.venv/
+__pycache__/

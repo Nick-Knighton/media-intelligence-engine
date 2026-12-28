@@ -1,0 +1,76 @@
+import hashlib
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from media_engine import database, safety, scanner
+
+
+class Inventory(unittest.TestCase):
+    def setUp(self):
+        config = tomllib.loads(Path("config.toml").read_text(encoding="utf-8-sig"))
+        self.exe = Path(config["ffprobe"])
+        tmp = tempfile.TemporaryDirectory(dir=config["workspace"])
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.db = database.connect(":memory:")
+        self.addCleanup(self.db.close)
+
+    def test_overlap(self):
+        sub = self.root / "child"
+        sub.mkdir()
+        for pair in [(sub, self.root), (self.root, sub), (sub, sub)]:
+            with self.assertRaises(ValueError):
+                safety.validate(*pair)
+
+    def test_writable_rejected(self):
+        with self.assertRaises(PermissionError):
+            safety.require_readonly(self.root)
+        with patch.object(safety, "permissions", side_effect=[0x120089, 0x40]):
+            with self.assertRaises(PermissionError):
+                safety.require_readonly(self.root)
+
+    def test_share_lock(self):
+        file = self.root / "disposable.mp4"
+        file.write_bytes(b"fixture")
+        with safety.open_media(file):
+            with self.assertRaises(PermissionError):
+                file.open("ab").close()
+            with self.assertRaises(PermissionError):
+                file.rename(self.root / "renamed")
+            with self.assertRaises(PermissionError):
+                file.unlink()
+
+    @patch.object(safety, "require_readonly")
+    def test_inventory(self, _):
+        # Only disposable generated fixtures use a mocked ACL gate.
+        import subprocess
+        folder = self.root / "Example City"
+        folder.mkdir()
+        a = folder / "one.MP4"
+        b = folder / "two.mov"
+        subprocess.run([str(self.exe.with_name("ffmpeg.exe")), "-nostdin", "-v", "error",
+                        "-f", "lavfi", "-i", "color=size=64x48:rate=30", "-t", "1",
+                        "-c:v", "mpeg4", str(a)], check=True)
+        original = a.read_bytes()
+        b.write_bytes(original)
+        (folder / "note.txt").touch()
+        def scan(verify=False):
+            return scanner.scan(self.db, self.root, self.exe, verify)[1]
+        self.assertEqual(scan(), dict(indexed=1, duplicate=1, unsupported=1))
+        row = self.db.execute("SELECT * FROM media_assets").fetchone()
+        self.assertEqual(row["sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(row["duration_us"], 1000000)
+        self.assertEqual(self.db.execute("SELECT width FROM media_streams").fetchone()[0], 64)
+        with patch.object(scanner, "sha256", side_effect=AssertionError):
+            self.assertEqual(scan()["unchanged"], 2)
+        self.assertEqual(scan(True)["unchanged"], 2)
+        self.assertEqual(original, a.read_bytes())
+        b.write_bytes(original + b"padding")
+        self.assertEqual(scan(True)["changed"], 1)
+        a.write_bytes(b"bad media")
+        self.assertEqual(scan()["probe_failed"], 1)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM media_assets").fetchone()[0], 2)
+        self.assertEqual(self.db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
