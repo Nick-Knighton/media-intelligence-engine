@@ -33,3 +33,25 @@ timestamps. The offline editor modifies only these fields in SQLite. The
 browser remains read-only. Stored camera tags and folder evidence survive
 overrides. scan_results supplies path history across drive-letter changes.
 A complete scan reconciles paths only within its own root on the same volume.
+
+## V2.0 · Local scene detection
+
+The worker verifies the indexed SHA-256 under a Windows read lock and runs
+FFmpeg with local file access only. It pipes one 320 × 180 BGR image for every
+decoded presentation frame, retaining the aspect ratio with padding. Timing
+comes from FFmpeg showinfo after normalizing the first PTS to zero and using
+a microsecond time base. The detector never converts frame numbers to seconds
+using a nominal FPS. The final boundary uses the last frame duration, with
+the indexed duration as a fallback.
+
+PySceneDetect AdaptiveDetector uses a two-frame window, adaptive threshold 3.0
+and minimum content value 15.0. A time-based pass discards boundaries less than
+500 ms from the previous boundary or stream end. Short clips still have one
+scene. Each retained segment has a JPEG of its first frame. Results describe
+candidate shot boundaries. They have no semantic or highlight scores.
+
+scene_runs links each attempt to a content asset and stores the exact tool
+versions and settings, status, frame count and UTC date. scenes stores the
+start frame, inclusive start, exclusive end and preview. Each successful video
+is committed atomically, so interrupted processing can resume. The browser loads
+only the selected run's preview blobs. Existing V1 databases remain readable.

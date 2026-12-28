@@ -41,3 +41,8 @@ separately and never requests a path from a recorded drive.
 The restricted scanner may generate previews during first indexing with
 --previews, using the locked input and digest just calculated. The offline
 label editor interprets paths only as strings stored in the database.
+
+Scene detection runs under the same restricted identity and verifies content
+before decoding. FFmpeg streams downscaled frames into memory. The only stored
+outputs are local database records with timestamps, settings and JPEG previews.
+The browser never invokes media processing.

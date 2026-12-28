@@ -1,6 +1,6 @@
 # Media Intelligence Engine
 
-Windows V1.6 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V2.0 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. No AI is used.
 
 ## Setup
@@ -65,7 +65,7 @@ or five seconds in, whichever comes first. The first frame is a fallback.
 Previews use thumbnails/<sha256>.jpg inside the workspace. Existing valid
 previews are reused across copies without rereading footage. Missing previews
 do not prevent browsing. Refresh the index in the sidebar after changes.
-No scene segmentation, speech recognition or visual analysis is performed.
+Scanning and thumbnail creation do not run scene detection. No AI services are used.
 
 ## Media labels and filters
 
@@ -130,3 +130,31 @@ includes media recorded directly under the trip without a named place.
 When a dated country folder is absent the country is Unknown. Location labels
 are inferred from paths. The camera filter groups GoPro models under GoPro,
 and media details retain the embedded model when available.
+
+## V2.0 · Detect visual cuts
+
+Install the detector in the project environment. Run detection under the same
+restricted Windows identity used for scanning. The worker must have read-only
+access to footage and permission to write to the workspace database.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install scenedetect==0.6.7.1 opencv-python-headless==5.1.0.95
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe -B -m media_engine scenes 'E:\Test Clips'
+```
+
+Choose Scenes in the sidebar. Refresh index to see new results as the worker
+finishes each video. Inspect details also shows scenes for an individual video.
+Start and end times are relative to the first displayed video frame. The end
+is exclusive. One scene means no internal cuts were detected. An abrupt camera
+move can still look like a cut, and gradual transitions can be missed.
+
+Only indexed videos in the requested folder are eligible. Photos are skipped.
+The engine analyzes the first non-cover video stream, including for multi-lens
+footage. Files are never split. Scene previews live in the private SQLite
+database. Use --workers 2 to process two clips at once or --force for a new run.
+Unchanged successful results are reused by content and detector configuration.
+Run the ordinary scanner after moving or replacing media, and use scan --verify
+for a full integrity check. Detection cache hits do not verify source files.
+
+[Roadmap](docs/roadmap.md)

@@ -1,5 +1,6 @@
 """Run through Streamlit. No source media access or indexing controls."""
 import base64
+import json
 from fractions import Fraction
 from html import escape
 from pathlib import PureWindowsPath
@@ -79,6 +80,9 @@ def inspect(a):
     timing = f"{duration(a['duration_us'])}  ·  {fps(a)}" if a["kind"] == "Video" else "Still image"
     right.text(f"{resolution(a)}  ·  {timing}\n{size(a['size_bytes'])}\n"
                f"Recorded: {a['creation_time'] or 'Unknown'}\nIndexed (UTC): {a['indexed_at']}")
+    if a["kind"] == "Video":
+        with st.expander("Detected scenes"):
+            show_shots(a)
     st.subheader("Last known file location")
     st.caption("Paths are dated observations. They can be viewed while a drive is offline.")
     if a.get("correction"):
@@ -114,6 +118,10 @@ def card(a):
         encoded = base64.b64encode(image).decode()
         picture = f'<img alt="Clip preview" src="data:image/jpeg;base64,{encoded}">'
     stamp = duration(a["duration_us"]) if a["kind"] == "Video" else "Photo"
+    label = ""
+    count = a.get("detection", {}).get("shots")
+    if count:
+        label = f" · {count} scene" + ("s" if count != 1 else "")
     cameras = a["locations"][0]["camera"]
     places = geography(a["locations"][0])
     with st.container(border=True):
@@ -121,9 +129,78 @@ def card(a):
             <div class="name">{escape(filename(a))}</div>
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}</div>
-            <div class="desc">Last seen · {escape(a['locations'][0]['last_seen_at'][:10])}</div>""")
+            <div class="desc">Last seen · {escape(a['locations'][0]['last_seen_at'][:10])}{label}</div>""")
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
+
+
+def timestamp(us):
+    seconds, ms = divmod(round(us / 1000), 1000)
+    minutes, seconds = divmod(seconds, 60)
+    return f"{minutes:02}:{seconds:02}.{ms:03}"
+
+
+def show_shots(item):
+    run = item.get("detection")
+    if not run:
+        st.info("This video has not been analyzed yet.")
+        return
+    if run["status"] != "complete":
+        st.error("Scene detection failed")
+        st.text(run["error_message"])
+        return
+    shots = library.shot_list(work, run["id"])
+    if len(shots) == 1:
+        st.caption("One continuous shot · No internal cuts detected")
+    if sum(s["stream_type"] == "video" for s in item["streams"]) > 1:
+        st.caption("First video stream only. Multi-lens footage has not been stitched.")
+    for index, shot in enumerate(shots):
+        if index % 3 == 0:
+            columns = st.columns(3)
+        with columns[index % 3]:
+            st.image(shot["preview"], width="stretch")
+            st.markdown(f"**Scene {index+1:02}** · {duration(shot['end_us']-shot['start_us'])}")
+            st.caption(f"{timestamp(shot['start_us'])} – {timestamp(shot['end_us'])}")
+    with st.expander("Timestamps and detector settings"):
+        st.dataframe([{"Scene": i+1, "Start": timestamp(s["start_us"]),
+                       "End": timestamp(s["end_us"]), "Start frame": s["start_frame"]}
+                      for i,s in enumerate(shots)], hide_index=True, width="stretch")
+        st.caption(f"{run['frame_count']:,} frames · {run['created_at']} UTC")
+        st.json(json.loads(run["profile"]), expanded=False)
+
+
+def scene_browser():
+    st.title("Scene detection")
+    st.caption("Each scene starts at the beginning of a clip or a detected visual cut.")
+    videos = [a for a in assets if a["kind"] == "Video"]
+    complete = [a for a in videos if a.get("detection", {}).get("status") == "complete"]
+    failed = [a for a in videos if a.get("detection", {}).get("status") == "failed"]
+    total = sum(a["detection"]["shots"] for a in complete)
+    left, mid, right = st.columns(3)
+    left.metric("Videos analyzed", f"{len(complete)} / {len(videos)}")
+    mid.metric("Scenes", total)
+    right.metric("Internal cuts", total - len(complete))
+    if failed:
+        with st.expander(f"Failed videos · {len(failed)}"):
+            for a in failed:
+                st.text(filename(a) + " · " + a["detection"]["error_message"])
+    if len(complete) + len(failed) < len(videos):
+        st.caption("Refresh index to see newly processed videos.")
+    if not complete:
+        st.info("No scene results yet.")
+        return
+    complete.sort(key=lambda a: (-a["detection"]["shots"], filename(a)))
+    multiple = st.checkbox("Only videos with internal cuts")
+    choices = [a for a in complete if not multiple or a["detection"]["shots"] > 1]
+    if not choices:
+        st.info("No internal cuts detected in the analyzed clips.")
+        return
+    def option(a):
+        loc = a["locations"][0]
+        return f"{filename(a)}  ·  {geography(loc)}  ·  {loc['camera']}  ·  {a['detection']['shots']} shot(s)  ·  #{a['id']}"
+    current = st.selectbox("Video", choices, format_func=option)
+    st.text(current["locations"][0]["absolute_path"])
+    show_shots(current)
 
 
 def history():
@@ -237,13 +314,15 @@ except (OSError, ValueError, sqlite3.Error) as exc:
 
 with st.sidebar:
     st.html('<div class="eyebrow">MEDIA INTELLIGENCE</div>')
-    section = st.radio("View", ["Library", "Duplicates", "Scan history"], label_visibility="collapsed")
+    section = st.radio("View", ["Library", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
     st.button("Refresh index", width="stretch")
     st.caption("Local index · Read only")
     if runs:
         st.caption(f"Last scan (UTC) · {runs[0]['started_at']}")
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V1.6.1</div>')
-if section == "Scan history":
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.0</div>')
+if section == "Scenes":
+    scene_browser()
+elif section == "Scan history":
     history()
 else:
     browse(section == "Duplicates")

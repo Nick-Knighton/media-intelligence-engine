@@ -36,3 +36,15 @@ CREATE TABLE IF NOT EXISTS label_overrides (
 );
 CREATE INDEX IF NOT EXISTS results_asset_path ON scan_results(asset_id,observed_path);
 CREATE INDEX IF NOT EXISTS locations_file ON file_locations(volume_id,file_id,modified_ns);
+CREATE TABLE IF NOT EXISTS scene_runs (
+ id INTEGER PRIMARY KEY, asset_id INTEGER NOT NULL REFERENCES media_assets,
+ profile TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('complete','failed')),
+ frame_count INTEGER, error_message TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS scene_runs_asset ON scene_runs(asset_id,status,id);
+CREATE TABLE IF NOT EXISTS scenes (
+ run_id INTEGER NOT NULL REFERENCES scene_runs,
+ start_frame INTEGER NOT NULL, start_us INTEGER NOT NULL CHECK(start_us>=0),
+ end_us INTEGER NOT NULL CHECK(end_us>start_us), preview BLOB NOT NULL,
+ PRIMARY KEY(run_id,start_frame)
+);

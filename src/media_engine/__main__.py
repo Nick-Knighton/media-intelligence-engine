@@ -7,12 +7,16 @@ from . import config, database, scanner
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["scan", "thumbnails"])
+    parser.add_argument("command", choices=["scan", "thumbnails", "scenes"])
     parser.add_argument("source", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--previews", action="store_true")
+    parser.add_argument("--force", action="store_true", help="Recompute cached scenes")
+    parser.add_argument("--workers", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
-    if args.command == "thumbnails" and (args.previews or args.verify):
+    if args.command != "scenes" and (args.force or args.workers != 1):
+        parser.error("--workers and --force apply to scenes only")
+    if args.command != "scan" and (args.previews or args.verify):
         parser.error("--previews and --verify apply to scans only")
     root, path, exe = config.load(args.source)
     if args.command == "thumbnails":
@@ -21,6 +25,12 @@ def main():
         print(dict(counts))
         return int(bool(counts["failed"]))
     with closing(database.connect(path)) as db:
+        if args.command == "scenes":
+            from . import scenes
+            result = scenes.run(db, root, path.parent.parent, exe.with_name("ffmpeg.exe"),
+                                args.force, args.workers)
+            print(dict(result))
+            return int(bool(result["failed"]))
         previews = None
         if args.previews:
             from . import safety

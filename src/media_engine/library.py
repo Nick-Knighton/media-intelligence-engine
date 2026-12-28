@@ -14,11 +14,23 @@ def workspace():
     return safety.local(Path(settings["workspace"]))
 
 
-def snapshot(work):
+def _database(work):
     path = safety.local(work / "database" / "media.db")
     if path.stat().st_nlink != 1:
         raise ValueError("Linked database")
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+    return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+
+
+def shot_list(work, run_id):
+    with closing(_database(work)) as db:
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute("""
+            SELECT start_frame,start_us,end_us,preview FROM scenes
+            WHERE run_id=? ORDER BY start_frame""", (run_id,))]
+
+
+def snapshot(work):
+    with closing(_database(work)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
@@ -66,6 +78,14 @@ def snapshot(work):
         for item in assets.values():
             if "kind" not in item:
                 labels.enrich(item, {}, {})
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_runs'").fetchone():
+            for row in db.execute("""
+                SELECT r.*, (SELECT count(*) FROM scenes WHERE run_id=r.id) AS shots
+                FROM scene_runs r JOIN (
+                    SELECT asset_id, max(id) latest FROM scene_runs GROUP BY asset_id
+                ) last ON last.latest=r.id"""):
+                if row["asset_id"] in assets:
+                    assets[row["asset_id"]]["detection"] = dict(row)
         runs = [dict(r, results=[]) for r in db.execute("SELECT * FROM scan_runs ORDER BY id DESC")]
         by_id = {r["id"]:r for r in runs}
         for row in db.execute("""SELECT scan_id,observed_path,result,error_message,processed_at
