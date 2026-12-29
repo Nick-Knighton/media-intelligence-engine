@@ -27,6 +27,7 @@ STAGES = (
 
 EXTRA=(("Wildlife tracks","field"),("Motion review","motion"))
 PRESETS={"Standard":STAGES,"Basic":STAGES[:2],"Deep":STAGES+EXTRA,
+         "Vertical composition":(("Comparing 9:16 crops","reframe"),),
          "Search & wildlife":STAGES[4:5],"Talking heads":STAGES[5:6],
          "Edit analysis":STAGES[6:],"Wildlife tracks":EXTRA[:1],"Motion review":EXTRA[1:],
          "Tagging":STAGES[3:4],"Scene detection":(("Detecting cuts","restricted","scenes"),)}
@@ -115,7 +116,7 @@ class Engine:
                 if plan:
                     self.queue=plan[i:]
                     management.put(self.work,"pending",self.queue)
-                    if (title,*args) not in STAGES+EXTRA+PRESETS["Scene detection"]:
+                    if not any((title,*args) in choices for choices in PRESETS.values()):
                         raise ValueError("Unknown job")
                     while time.time()<when or self.action=="pause":
                         if self.action=="cancel":

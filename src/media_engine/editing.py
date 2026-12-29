@@ -130,6 +130,7 @@ def groups(items):
 
 def shortlist(work,items,brief="",seconds=4,limit=6,vertical=False,variety=True):
     """Rank one source range per clip. Optional text is compared to each observed frame."""
+    from . import reframe
     pool = [a for a in items if a.get("edit") and a["duration_us"]>=seconds*1000000]
     if not pool:
         return []
@@ -156,6 +157,10 @@ def shortlist(work,items,brief="",seconds=4,limit=6,vertical=False,variety=True)
                 if m["end_us"]-m["start_us"]<seconds*1000000:
                     continue
                 fit = 1 if a["orientation"]=="Vertical" else {"Good":.9,"Reframe":.5,"Unclear":.3}.get(notes["vertical_crop"],0)
+                if vertical:
+                    if not reframe.suitable(a,m):
+                        continue
+                    fit={"Excellent":1,"Good":.9,"Trackable":.65,"Partial":.5}[a["portrait"]["rating"]]
                 score = m["score"] + (.35*fit if vertical else 0)
                 if text is not None:
                     score = float(scores[m["frame"]])+score*.06
@@ -183,7 +188,14 @@ def manifest(picks):
     for a,m in picks:
         loc = a["locations"][0]
         notes = a["edit"]["notes"]
-        results.append(dict(sha256=a["sha256"],filename=PureWindowsPath(loc["absolute_path"]).name,
+        from . import reframe
+        info=a.get("portrait")
+        framing=None
+        if info:
+            framing=dict(rating=info["rating"],decision=info["decision"],
+                         rect=reframe.rect(a,reframe.position(a,m["observed_us"])),
+                         coordinates=info["coordinates"],suitable=reframe.suitable(a,m))
+        results.append(dict(reframing=framing,sha256=a["sha256"],filename=PureWindowsPath(loc["absolute_path"]).name,
             camera=loc["camera"],orientation=a["orientation"],tags=catalog.current(a),
             confirmed_species=a.get("personal",{}).get("species",[]),
             talking_head=a.get("speech",{}).get("talking_head",False),

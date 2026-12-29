@@ -7,7 +7,7 @@ from . import config, database, scanner
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["scan", "preview", "thumbnails", "scenes", "sample", "quality", "speech"])
+    parser.add_argument("command", choices=["scan", "preview", "thumbnails", "scenes", "sample", "quality", "speech", "follow"])
     parser.add_argument("source", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--previews", action="store_true")
@@ -18,6 +18,11 @@ def main():
         parser.error("--workers and --force apply to scenes only")
     if args.command != "scan" and (args.previews or args.verify):
         parser.error("--previews and --verify apply to scans only")
+    if args.command=="follow":
+        import json,os
+        from . import follow
+        print(json.dumps(follow.worker(args.source,json.loads(os.environ["MIE_FOLLOW"]))))
+        return 0
     root, path, exe = config.load(args.source)
     if args.command in ("preview", "thumbnails"):
         from .thumbnails import generate

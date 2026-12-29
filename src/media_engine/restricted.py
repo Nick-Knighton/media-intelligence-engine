@@ -18,7 +18,7 @@ work = management.folder()
 source = Path(management.roots()[int(os.getenv("MIE_SOURCE","0"))])
 if os.getenv("MIE_JOB") and source!=Path(os.environ["MIE_ROOT"]):
     raise ValueError("Folder registration changed during processing")
-if sys.argv[1:] not in (["scan"], ["preview"], ["sample"], ["scenes"], ["quality"], ["speech"]) or c.sizeof(HANDLE) != 8:
+if sys.argv[1:] not in (["scan"], ["preview"], ["sample"], ["scenes"], ["quality"], ["speech"], ["follow"]) or c.sizeof(HANDLE) != 8:
     raise SystemExit("Expected a fixed refresh step and 64-bit Python")
 orig,limited=HANDLE(),HANDLE()
 check(adv.OpenProcessToken(HANDLE(-1),0xB,c.byref(orig)))

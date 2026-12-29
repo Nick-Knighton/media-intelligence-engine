@@ -1,4 +1,4 @@
-# Operating the standalone library · V3.8
+# Operating the standalone library · V3.10
 
 ## Processing
 
@@ -119,7 +119,63 @@ Example JSON request for shots
 ```
 
 Optional filters include camera, location, orientation, minimum_seconds,
-collection, favorites and talking_head. Set vertical to prefer vertical crops.
-The API returns up to 50 records per call. It never accepts filesystem paths,
+collection, favorites and talking_head. Set vertical to true on /v1/shots to require a usable 9:16 range.
+Search and catalog pages return up to 50 records per call. It never accepts filesystem paths,
 streams source media, initiates scans or changes reviews. Treat outputs as
 sensitive. Resolve source references by hash in the consuming project.
+
+## Project catalog
+
+Choose **Project catalog** and use the library filters. Photos start hidden.
+Open **Inventory & overview** to name and save a compact JSON inventory of every
+match. Switch between original and portrait contact sheets. Use **Compare details**
+for a selection or **Find similar footage** for alternatives. Treat exports as private.
+An inventory is a snapshot. Use the full SHA-256 to retrieve updated details.
+
+| Authenticated POST | Request and result |
+| --- | --- |
+| /v1/overview | Counts, dates and duration across matches |
+| /v1/catalog | Hash-ordered compact records with count, revision and next_offset |
+| /v1/inventory | Optional title and all matching compact records in one response |
+| /v1/batch | Array named ids with 1–25 hashes, ordered details and missing IDs |
+| /v1/contact-sheet | Same ids, optional portrait boolean, returns JPEG |
+| /v1/similar/{sha256} | Filtered visual neighbors excluding the reference |
+
+For all indexed videos including rejected takes, send
+`{"kind":"Video","include_rejected":true,"limit":25}` to /v1/catalog.
+Omit kind to include photos. For all gorilla matches use the animal filter
+and leave query empty to avoid semantic ranking thresholds. Send next_offset
+as offset with the same filters and revision until next_offset is null.
+HTTP 409 means membership changed. Restart the walk. Metadata edits alone
+do not change the membership revision. Prefer pages for large libraries.
+
+## Reviewing vertical framing
+
+**9:16 suitability** is independent of shooting orientation. Basic estimates
+reuse shot notes and available subject positions. After Standard, optionally run
+**Manage → Vertical composition** to compare crops on cached non-vertical video
+samples for the selected folders. Local image embeddings rank compositions.
+The local vision model checks the preferred crop against the original sample.
+A face or an intact action may work even when the body extends beyond the frame.
+Only analysis data is cached. Repeating the same pass skips completed comparisons.
+
+Excellent indicates native 9:16 or consistently strong fixed framing. Good
+allows small adjustments or a manually approved fixed crop. Trackable suggests
+a moving crop. Partial means some moments may work. Poor and Unknown are excluded
+from vertical shot requests. Use the suitability array to filter catalog ratings.
+Suggested windows are estimates between samples. Check movement throughout a take.
+
+Open **Inspect details → Vertical reframing** and compare samples. Approval
+applies one position to the clip by content hash. Rejection affects vertical
+selection only. Reset restores estimates. Each decision clears the last motion path.
+For an optional moving crop, track around the selected sample or inspect a
+suggested shot of up to ten seconds. The restricted worker verifies the source
+hash and tracks image features at 24 Hz in memory. Background motion can cause
+drift. An incomplete path indicates lost coverage. Only the latest path is saved.
+No vertical movie is rendered.
+
+Asset details include reframing and any saved path. Times are source microseconds
+with exclusive ends. Rectangles are normalized display x, y, width, height
+after rotation. Path pairs contain time and position from 0 to 1 across available
+crop travel, left to right or top to bottom. A path is an optional alternative
+to the fixed crop. Check its range, seed position and completeness before use.

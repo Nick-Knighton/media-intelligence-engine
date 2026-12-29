@@ -33,7 +33,7 @@ def manage(work,index,assets):
     if sources:
         preset=st.selectbox("Processing preset",list(refresh.PRESETS))
         st.caption("Basic indexes and previews. Standard includes edit analysis and the face gate. "
-                   "Deep adds animal tracks and motion review. Other choices update individual stages.")
+                   "Deep adds animal tracks and motion review. Vertical composition compares portrait crops on cached frames. Other choices update individual stages.")
         selected=st.multiselect("Source folders in priority order",sources,default=sources[:1])
         with st.expander("Schedule & resources"):
             quiet=st.checkbox("Reduce CPU use for local analysis")

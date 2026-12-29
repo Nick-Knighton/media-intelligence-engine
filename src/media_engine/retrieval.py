@@ -2,22 +2,25 @@
 from io import BytesIO
 import re
 import numpy as np
-from . import library,catalog,editing,intelligence
+from . import library,catalog,editing,intelligence,reframe
 
 
 def load(work):
     items,_=library.snapshot(work)
     catalog.attach(work,items)
     editing.attach(work,items)
+    reframe.attach(work,items)
     return items
 
 
 def filters(items,camera="",location="",animal="",orientation="",minimum_seconds=0,
-            favorites=False,collection="",talking_head=False,rejected=False):
+            favorites=False,collection="",talking_head=False,rejected=False,suitability=()):
     result=[]
     for a in items:
         personal=a.get("personal",{})
         if personal.get("rejected") and not rejected:
+            continue
+        if suitability and a.get("portrait",{}).get("rating") not in suitability:
             continue
         if favorites and not personal.get("favorite"):
             continue
@@ -108,6 +111,7 @@ def record(a):
     return dict(sha256=a["sha256"],filename=PureWindowsPath(loc["absolute_path"]).name,
                 kind=a["kind"],duration_us=a["duration_us"],orientation=a["orientation"],
                 country=loc["country"],place=loc["place"],camera=loc["camera"],
+                vertical_suitability=a.get("portrait",{}).get("rating"),
                 tags=catalog.current(a),talking_head=a.get("speech",{}).get("talking_head",False),
                 species_evidence=a.get("species"),confirmed_species=a.get("personal",{}).get("species",[]),rating=a.get("personal",{}).get("rating",0),
                 ranges=a.get("edit",{}).get("moments",[]))

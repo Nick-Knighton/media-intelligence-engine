@@ -1,9 +1,11 @@
 # Media Intelligence Engine
 
-Windows V3.8 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V3.10 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. Local video tagging is an optional step after scanning.
 
-Read the [V3.8 operating guide](docs/operations.md) for the current presets, optional models, library controls, search, privacy and API setup.
+Use **Project catalog** to browse complete inventories and **Vertical reframing** in clip details to review 9:16 crops.
+
+Read the [V3.10 operating guide](docs/operations.md) for the current presets, optional models, library controls, search, privacy and API setup.
 
 ## Setup
 

@@ -64,7 +64,7 @@ def show(work,items,filename,inspect):
         left,right = st.columns(2)
         seconds = left.number_input("Seconds per shot",1,60,4)
         limit = right.number_input("Maximum shots",1,50,6)
-        vertical = st.checkbox("Prefer vertical or easy 9:16 crops")
+        vertical = st.checkbox("Require a usable 9:16 range")
         variety = st.checkbox("Avoid similar takes",value=True)
     try:
         with st.spinner("Comparing moments locally…"):
@@ -94,6 +94,8 @@ def show(work,items,filename,inspect):
                            f'<div class="name">{escape(m["action"])}</div>')
                 right.text(f"{filename(a)} · {notes['shot']} · {notes['movement']}")
                 right.caption(notes["edit_use"])
+                if vertical and a.get("portrait"):
+                    right.caption("9:16 · "+a["portrait"]["rating"])
                 if m["warnings"]:
                     right.caption("Check · "+" · ".join(m["warnings"]))
                 if right.button("Inspect range",key="pick_"+str(a["id"])):

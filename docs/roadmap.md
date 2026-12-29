@@ -1,6 +1,6 @@
 # Media Intelligence Engine roadmap
 
-**Current milestone · V3.8 — Standalone local retrieval**
+**Current milestone · V3.10 — Project catalog and vertical reframing**
 
 This repository owns the library, analysis, organization and read-only
 retrieval contract. Long-form and short-form production belong in separate
@@ -37,6 +37,8 @@ See the [operating guide](operations.md) for setup and limits.
 | 3.6 | Combined search, local example images, saved queries, collections, favorites, ratings, notes, date and offline GPS browsing |
 | 3.7 | Recurring large-face gate, local speech detection, talking-head tag and timestamped transcription |
 | 3.8 | Authenticated read-only localhost search, asset details and shot selection API |
+| 3.9 | Complete filtered inventories, stable catalog pages, batch details, contact sheets and visually similar alternatives |
+| 3.10 | 9:16 candidate ranges, optional local crop comparisons, manual framing review and short-range motion paths |
 
 ## V4.0 · Project readiness — proposed release gate
 

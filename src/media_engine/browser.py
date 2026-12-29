@@ -6,7 +6,7 @@ from html import escape
 from pathlib import PureWindowsPath
 import sqlite3
 import time
-from media_engine import refresh, editing, selection, management, panel, retrieval
+from media_engine import refresh, editing, selection, management, panel, retrieval, reframe, studio
 
 import streamlit as st
 
@@ -87,12 +87,14 @@ def inspect(a,chosen=None):
                     geography(a["locations"][0]),preview(a),work,chosen)
     if a.get("edit"):
         selection.highlight(a,chosen)
+    frames=library.sample_list(work,a["visual"]["sample_id"]) if a.get("visual") else []
+    if a.get("portrait"):
+        studio.framing(work,library_index,a,frames,chosen)
     if catalog.current(a):
         details.review(work,a)
     if a.get("edit"):
         selection.analysis(a)
     if a.get("visual"):
-        frames = library.sample_list(work,a["visual"]["sample_id"])
         with st.expander(f"Sampled frames · {len(frames)}"):
             for i,frame in enumerate(frames):
                 if i%3 == 0:
@@ -141,7 +143,7 @@ def card(a):
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}{label}</div>
             <div class="desc"><b style="color:#87deff">Animal:</b> {escape(animals)}</div>
             <div class="desc"><b style="color:#dcb0ff">Species:</b> {escape(details.species_label(a))}</div>
-            {review_line}""")
+            {studio.badge(a)}{review_line}""")
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
 
@@ -278,6 +280,7 @@ def filtered(subset):
                                                             {a["orientation"] for a in subset}))
         animals = st.multiselect("Animal",sorted({t for a in subset for t in animal_choices(a)}),
                                  format_func=str.capitalize,placeholder="All animals")
+        suitability=st.multiselect("9:16 suitability",reframe.RATINGS,placeholder="Any rating")
         with st.expander("More filters"):
             favorite=st.checkbox("Favorites only")
             talking=st.checkbox("Talking heads only")
@@ -287,7 +290,7 @@ def filtered(subset):
             minimum=st.slider("Minimum rating",0,5,0)
             months=sorted({a["creation_time"][:7].replace(":","-") for a in subset if a.get("creation_time")},reverse=True)
             month=st.selectbox("Recorded month",["",*months],format_func=lambda v:v or "Any month")
-    subset=retrieval.filters(subset,favorites=favorite,collection=collection,talking_head=talking,rejected=rejected)
+    subset=retrieval.filters(subset,favorites=favorite,collection=collection,talking_head=talking,rejected=rejected,suitability=suitability)
     return [a for a in subset if a.get("personal",{}).get("rating",0)>=minimum
              and (not month or (a.get("creation_time") or "")[:7].replace(":","-")==month)
              and (not animals or animal_choices(a).intersection(animals))
@@ -431,15 +434,18 @@ try:
     assets, runs = library.snapshot(work)
     catalog.attach(work,assets)
     editing.attach(work,assets)
+    reframe.attach(work,assets)
 except (OSError, ValueError, sqlite3.Error) as exc:
     st.error(f"Cannot read the local index. Check config.toml and run a scan first. {exc}")
     st.stop()
 
 with st.sidebar:
-    section = st.radio("View", ["Library", "Shot selection", "Scenes", "Duplicates", "Scan history","Manage"], label_visibility="collapsed")
+    section = st.radio("View", ["Library", "Project catalog", "Shot selection", "Scenes", "Duplicates", "Scan history","Manage"], label_visibility="collapsed")
     refresh_panel(work,runs)
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V3.8</div>')
-if section == "Shot selection":
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V3.10</div>')
+if section == "Project catalog":
+    studio.projects(work,filtered(assets),inspect,filename)
+elif section == "Shot selection":
     st.title("Shot selection")
     selection.show(work,filtered([a for a in assets if a["kind"]=="Video"]),filename,inspect)
 elif section=="Manage":

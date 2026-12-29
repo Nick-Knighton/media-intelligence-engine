@@ -3,7 +3,9 @@ import os
 import secrets
 from fastapi import FastAPI,HTTPException,Request
 from pydantic import BaseModel,Field,ConfigDict
-from . import editing,library,retrieval
+from fastapi.responses import Response
+from typing import Literal
+from . import editing,library,retrieval,explore
 
 
 class Query(BaseModel):
@@ -21,6 +23,21 @@ class Query(BaseModel):
     seconds:int=Field(4,ge=1,le=60)
     vertical:bool=False
     variety:bool=True
+    suitability:list[Literal["Excellent","Good","Trackable","Partial","Poor","Unknown"]]=Field(default_factory=list,max_length=6)
+    offset:int=Field(0,ge=0)
+    revision:str=""
+
+
+class Inventory(Query):
+    title:str="Project inventory"
+    include_rejected:bool=False
+    kind:Literal["","Photo","Video"]=""
+
+
+class Batch(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    ids:list[str]=Field(min_length=1,max_length=25)
+    portrait:bool=False
 
 
 def create(work,token):
@@ -37,10 +54,55 @@ def create(work,token):
         response.headers["Cache-Control"]="no-store"
         return response
 
-    def pool(q):
-        return retrieval.filters(retrieval.load(work),camera=q.camera,location=q.location,
+    def pool(q,items=None):
+        return retrieval.filters(retrieval.load(work) if items is None else items,camera=q.camera,location=q.location,
             animal=q.animal,orientation=q.orientation,minimum_seconds=q.minimum_seconds,
-            favorites=q.favorites,collection=q.collection,talking_head=q.talking_head)
+            favorites=q.favorites,collection=q.collection,talking_head=q.talking_head,
+            suitability=q.suitability,rejected=getattr(q,"include_rejected",False))
+
+    def catalog_items(q):
+        items=pool(q)
+        if q.kind:
+            items=[a for a in items if a["kind"]==q.kind]
+        if q.query:
+            items=retrieval.search(work,items,q.query)
+        rows=explore.ordered(items)
+        if q.revision and explore.revision(rows)!=q.revision:
+            raise HTTPException(409,"Catalog membership changed. Restart pagination.")
+        return rows
+
+    @app.post("/v1/overview")
+    def overview(q:Inventory):
+        return explore.overview(catalog_items(q))
+
+    @app.post("/v1/catalog")
+    def catalog_page(q:Inventory):
+        return explore.page(catalog_items(q),q.offset,q.limit)
+
+    @app.post("/v1/inventory")
+    def project_inventory(q:Inventory):
+        return explore.inventory(catalog_items(q),q.title)
+
+    @app.post("/v1/batch")
+    def batch(q:Batch):
+        items,missing=explore.batch(retrieval.load(work),q.ids)
+        return {"items":[explore.detail(a) for a in items],"missing":missing}
+
+    @app.post("/v1/contact-sheet")
+    def sheet(q:Batch):
+        items,missing=explore.batch(retrieval.load(work),q.ids)
+        if missing:
+            raise HTTPException(404,"Unknown assets in sheet")
+        return Response(content=explore.sheet(work,items,portrait=q.portrait),media_type="image/jpeg")
+
+    @app.post("/v1/similar/{digest}")
+    def alternatives(digest:str,q:Query):
+        items=retrieval.load(work)
+        seed=next((a for a in items if a["sha256"]==digest),None)
+        if not seed:
+            raise HTTPException(404,"Unknown asset")
+        rows=explore.similar(work,seed,pool(q,items),q.limit)
+        return {"items":[dict(explore.compact(a),similarity=score) for score,a in rows]}
 
     @app.get("/v1/health")
     def health():
@@ -49,7 +111,7 @@ def create(work,token):
     @app.post("/v1/search")
     def search(q:Query):
         hits=retrieval.search(work,pool(q),q.query)
-        return {"version":1,"count":len(hits),"items":[retrieval.record(a) for a in hits[:q.limit]]}
+        return {"version":1,"count":len(hits),"items":[retrieval.record(a) for a in hits[q.offset:q.offset+q.limit]]}
 
     @app.post("/v1/shots")
     def shots(q:Query):
@@ -60,9 +122,7 @@ def create(work,token):
     def asset(digest:str):
         for a in retrieval.load(work):
             if a["sha256"]==digest:
-                return dict(retrieval.record(a),notes=a.get("edit",{}).get("notes",{}).get("description"),
-                            motion=a.get("motion"),observations=a.get("field",{}).get("samples",[]),
-                            transcript=a.get("speech",{}).get("segments",[]))
+                return explore.detail(a)
         raise HTTPException(404,"Unknown asset")
     return app
 
