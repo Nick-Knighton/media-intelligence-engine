@@ -34,6 +34,29 @@ st.session_state["saved"]=a["personal"]
                 self.assertFalse(app.exception)
                 self.assertEqual(app.session_state["saved"],dict(rating=rating,collections=["Best"],notes="Keep"))
 
+    def test_species_picker(self):
+        with tempfile.TemporaryDirectory(dir=library.workspace()) as tmp:
+            app=AppTest.from_string("""
+from pathlib import Path
+import streamlit as st
+from media_engine import catalog, panel, details
+work=Path(st.session_state["folder"])
+a=dict(id=1,sha256="a"*64,kind="Photo")
+catalog.attach(work,[a])
+panel.personal(work,a,[a,dict(id=2,personal={"species":["reef shark","Reef Shark"]})])
+st.caption(details.species_label(a))
+""")
+            app.session_state["folder"]=tmp
+            app.run()
+            self.assertEqual(app.multiselect[0].options,["Reef shark"])
+            app.multiselect[0].select("Reef shark")
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.caption[-1].value,"Reef shark · Confirmed")
+            app.multiselect[0].unselect("Reef shark")
+            app.button[0].click().run()
+            self.assertEqual(app.caption[-1].value,"—")
+
     def test_visible_tags(self):
         chips=details.tag_chips(dict(personal=dict(tags=["Forest"]),
             review=dict(data=dict(environment=["forest"],actions=["<walking>"]))))

@@ -7,6 +7,15 @@
 - **Scan history** includes a Processing and settings toggle for presets, folders, backups and models.
 - **Create a new media library** takes a name and source folder. It creates a separate index under the original workspace’s libraries directory and registers it in the original catalog. The restricted worker gets low-integrity output directories for its database and previews. No source permissions change. Use Refresh index to begin. A selector appears for multiple libraries.
 
+## Correcting species
+
+Open Ratings and collections and search Confirmed species for an existing name.
+The current AI suggestion appears first when available. Select a match or type a new
+name and press Enter. Remove any incorrect names, then choose Save changes.
+You can confirm several species even when the model missed the animal entirely.
+Clearing all entries restores the model result. Saving unrelated notes leaves
+unselected suggestions unconfirmed.
+
 ## Photo suggestions
 
 Best and Photos only use the local vision model on cached photo previews. A suggestion includes tags, description, an editorial use, stars and a short reason. Preview resolution limits judgments about sharpness. Both presets run the wildlife check on animal-tagged photos. A single eligible preview can produce a suggested species. Inconclusive means no usable match passed the checks. Photos skip video-specific timing, motion and speech analysis. Missing previews require Basic or Best first.

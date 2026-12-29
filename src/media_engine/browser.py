@@ -148,10 +148,10 @@ def card(a):
     with st.container(border=True):
         st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
             <div class="name">{escape(filename(a))}{badge}</div>
+            {details.species_line(a)}
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}{label}</div>
             <div class="desc"><b style="color:#87deff">Animal:</b> {escape(animals)}</div>
-            <div class="desc"><b style="color:#dcb0ff">Species:</b> {escape(details.species_label(a))}</div>
             {studio.badge(a)}{review_line}""")
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)

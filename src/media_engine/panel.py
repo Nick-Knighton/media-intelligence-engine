@@ -137,6 +137,18 @@ def manage(work,index,assets):
                 st.rerun()
 
 
+def species_options(a,assets):
+    def names(item):
+        return [v.strip().capitalize() for v in item.get("personal",{}).get("species",[]) if v.strip()]
+
+    confirmed=list(dict.fromkeys(names(a)))
+    logged={name for item in assets for name in names(item)}
+    suggested={v.capitalize() for item in assets if (v:=details.suggested_species(item))}
+    current=details.suggested_species(a)
+    first=[current.capitalize()] if current else []
+    return list(dict.fromkeys(first+sorted(logged)+sorted(suggested))),confirmed
+
+
 def personal(work,a,assets):
     info=a.get("personal",{})
     with st.expander("Ratings and collections"):
@@ -145,9 +157,14 @@ def personal(work,a,assets):
             left,right=st.columns(2)
             favorite=left.checkbox("Favorite",info.get("favorite",False))
             rejected=right.checkbox("Reject from selections",info.get("rejected",False))
+            options,confirmed=species_options(a,assets)
+            selected=st.multiselect("Confirmed species",options,default=confirmed,
+                accept_new_options=True,placeholder="Search species or type a new name",
+                key="species_"+a["sha256"],
+                help="Choose one or more names. Press Enter for a new name. Clear all names to restore the AI suggestion.")
+            ids=list(dict.fromkeys(v.strip().lower() for v in selected if v.strip()))
             groups=st.text_input("Collections · comma separated",", ".join(info.get("collections",[])))
             tags=st.text_input("Personal tags",", ".join(info.get("tags",[])))
-            ids=info.get("species",[])
             if catalog.animals(a):
                 loc=a["locations"][0]
                 place=(loc["country"],loc["place"])
@@ -158,7 +175,6 @@ def personal(work,a,assets):
                     for name in b.get("personal",{}).get("species",[])})
                 if hints:
                     st.caption("Your other sightings here · "+", ".join(hints)+". Verify independently.")
-                ids=details.parse(st.text_input("Confirmed species or subspecies · comma separated",", ".join(ids)))
             notes=st.text_area("Personal notes",info.get("notes",""))
             if st.form_submit_button("Save changes"):
                 management.save_note(work,a,dict(favorite=favorite,rejected=rejected,

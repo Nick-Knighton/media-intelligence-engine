@@ -25,7 +25,7 @@ def tag_chips(a):
     seen=set()
     chips=[]
     for color,values in [
-        ("#dcb0ff",personal.get("species",[])+personal.get("tags",[])),
+        ("#dcb0ff",personal.get("tags",[])),
         ("#87deff",result.get("animals",[])+result.get("subjects",[])),
         ("#ffc887",result.get("actions",[])),
         ("#73dfbd",result.get("categories",[])+result.get("environment",[]))]:
@@ -59,6 +59,21 @@ def species_candidate(info,kind):
                      if votes>=2 and votes>info["frames"]/2),None)
 
 
+def suggested_species(a):
+    if catalog.animals(a):
+        candidate=species_candidate(a.get("species"),a.get("kind"))
+        if candidate:
+            return candidate.split(" (",1)[0].strip()
+
+
+def species_line(a):
+    label=species_label(a)
+    if label=="—":
+        return ""
+    return ('<div class="desc" style="overflow-wrap:anywhere;margin:2px 0 5px">'
+            '<b style="color:#dcb0ff">Species</b> · '+escape(label)+'</div>')
+
+
 def species_label(a):
     if a.get("personal",{}).get("species"):
         return ", ".join(v.capitalize() for v in a["personal"]["species"])+" · Confirmed"
@@ -67,10 +82,10 @@ def species_label(a):
     info = a.get("species")
     if info is None:
         return "Pending"
-    candidate = species_candidate(info,a.get("kind"))
+    candidate = suggested_species(a)
     if not candidate:
         return "Inconclusive"
-    return candidate.split(" (",1)[0]+" · Suggested"
+    return candidate+" · Suggested"
 
 
 def review(work,a):
@@ -157,7 +172,8 @@ def summary(a,name,spec,timing,size,place,image,work,chosen=None):
         left.info("No cached preview")
     right.html(f"""<div style="overflow-wrap:anywhere;line-height:1.85">
         <div class="eyebrow">{a['kind'].upper()}</div>
-        <div style="font-weight:750;font-size:clamp(24px,2vw,34px);line-height:1.2;margin:8px 0 14px">{escape(name)}</div>
+        <div style="font-weight:750;font-size:clamp(24px,2vw,34px);line-height:1.2;margin:8px 0 5px">{escape(name)}</div>
+        {species_line(a)}
         <b style="color:#87deff">{escape(spec)} · {escape(a['orientation'])}</b><br>
         {escape(timing)}<br>{size}<br>
         <b style="color:#73dfbd">{escape(place)} · {escape(loc['camera'])}</b><br>
@@ -175,8 +191,6 @@ def summary(a,name,spec,timing,size,place,image,work,chosen=None):
         left.caption("Suggested use · "+photo["use"])
     if catalog.current(a):
         left.text(catalog.current(a)["description"])
-        if catalog.animals(a):
-            left.caption("Species · "+species_label(a))
 
 
 def metadata(a,geography,show_shots):
