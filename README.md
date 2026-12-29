@@ -250,7 +250,8 @@ The browser leaves the inventory read-only.
 
 BioCLIP runs only for animal-tagged items on samples where the animal prompt
 outranks background and people prompts. This heuristic can miss small animals
-or admit false positives. A suggestion requires at least two votes and a strict
+or admit false positives. A photo can show a tentative match from a single eligible preview.
+A video suggestion requires at least two votes and a strict
 majority of selected frames. Frame votes are not confidence estimates. Species
 labels cannot resolve gorilla subspecies. Check field notes before adding tags.
 

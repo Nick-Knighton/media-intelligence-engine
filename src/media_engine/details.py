@@ -51,8 +51,10 @@ def status(a):
     return a.get("review",{}).get("status","Unreviewed")
 
 
-def species_candidate(info):
+def species_candidate(info,kind):
     if info and info["frames"]:
+        if kind=="Photo" and info["frames"]==1:
+            return next((name for name,votes in info["votes"].items() if votes==1),None)
         return next((name for name,votes in info["votes"].items()
                      if votes>=2 and votes>info["frames"]/2),None)
 
@@ -65,7 +67,7 @@ def species_label(a):
     info = a.get("species")
     if info is None:
         return "Pending"
-    candidate = species_candidate(info)
+    candidate = species_candidate(info,a.get("kind"))
     if not candidate:
         return "Inconclusive"
     return candidate.split(" (",1)[0]+" · Suggested"
@@ -85,11 +87,14 @@ def review(work,a):
             elif not info["frames"]:
                 st.caption("Wildlife · No clear animal sample for identification")
             else:
-                candidate = species_candidate(info)
+                candidate = species_candidate(info,a.get("kind"))
                 if candidate:
                     st.text("Possible species · "+candidate)
-                    st.caption(f"BioCLIP 2 · {info['votes'][candidate]} of {info['frames']} eligible frames agree. "
-                               "This is frame agreement, not subspecies confidence.")
+                    if a["kind"]=="Photo":
+                        st.caption("BioCLIP 2 · Suggested from one photo preview. Verify before confirming.")
+                    else:
+                        st.caption(f"BioCLIP 2 · {info['votes'][candidate]} of {info['frames']} eligible frames agree. "
+                                   "This is frame agreement, not subspecies confidence.")
                 else:
                     st.caption("BioCLIP 2 · Inconclusive species identification")
         st.caption("Enter comma-separated tags. Only Animals triggers a wildlife check on the next index build.")

@@ -28,6 +28,16 @@ class Catalog(unittest.TestCase):
         item["review"] = dict(data={"animals":[]})
         self.assertEqual(details.species_label(item),"—")
 
+    def test_photo_species_single_image(self):
+        item=dict(kind="Photo",photo={"result":{"animals":["fish"]}})
+        self.assertEqual(details.species_label(item),"Pending")
+        item["species"]=dict(frames=0,votes={})
+        self.assertEqual(details.species_label(item),"Inconclusive")
+        item["species"]=dict(frames=1,votes={"Pacific barracuda (Sphyraena argentea)":1})
+        self.assertEqual(details.species_label(item),"Pacific barracuda · Suggested")
+        item["personal"]={"species":["reef fish"]}
+        self.assertEqual(details.species_label(item),"Reef fish · Confirmed")
+
     def test_dates(self):
         self.assertEqual(details.date("2025-02-04T00:09:23Z"),"FEB 4, 2025 · 12:09 AM UTC")
         self.assertEqual(details.date("2025:05:24 13:06:00"),"MAY 24, 2025 · 1:06 PM")

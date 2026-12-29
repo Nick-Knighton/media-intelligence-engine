@@ -129,11 +129,13 @@ def analyze(a, images, vectors):
     return identify(selected,groups) if selected else dict(frames=0,votes={})
 
 
-def build():
+def build(photos_only=False):
     from PIL import Image
     import numpy as np
     work = library.workspace()
     items = library.snapshot(work)[0]
+    if photos_only:
+        items=[a for a in items if a["kind"]=="Photo"]
     catalog.attach(work,items)
     with catalog.connect(work,True) as db:
         for index,a in enumerate(items):
@@ -160,4 +162,7 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--photos-only",action="store_true")
+    build(parser.parse_args().photos_only)

@@ -9,7 +9,7 @@
 
 ## Photo suggestions
 
-Best and Photos only use the local vision model on cached photo previews. A suggestion includes tags, description, an editorial use, stars and a short reason. Preview resolution limits judgments about sharpness. Photos skip video-specific timing, motion and speech analysis. Missing previews require Basic or Best first.
+Best and Photos only use the local vision model on cached photo previews. A suggestion includes tags, description, an editorial use, stars and a short reason. Preview resolution limits judgments about sharpness. Both presets run the wildlife check on animal-tagged photos. A single eligible preview can produce a suggested species. Inconclusive means no usable match passed the checks. Photos skip video-specific timing, motion and speech analysis. Missing previews require Basic or Best first.
 
 The displayed rating drives minimum rating filters, sorting and exports. Your selection overrides the AI suggestion. Clearing the stars explicitly marks the item unrated. The original AI suggestion remains visible. Project clients can send `{"kind":"Photo","minimum_rating":4}` to /v1/catalog for highly rated cutaways. Use /v1/shots for timed video ranges.
 

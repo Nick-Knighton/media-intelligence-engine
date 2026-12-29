@@ -53,3 +53,5 @@ class VersionFour(unittest.TestCase):
         self.assertLess(steps.index("photo_ai"),steps.index("intelligence"))
         self.assertLess(steps.index("field"),steps.index("reframe"))
         self.assertNotIn("follow",steps)
+        self.assertEqual([row[1:] for row in refresh.PRESETS["Photos only"]],
+                         [("photo_ai",),("intelligence","--photos-only")])

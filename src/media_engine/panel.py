@@ -50,7 +50,7 @@ def manage(work,index,assets):
     if sources:
         preset=st.selectbox("Processing preset",list(refresh.PRESETS))
         st.caption("Best includes photo ratings, video analysis, wildlife tracking, motion and 9:16 framing. "
-                   "Photos only uses cached previews. Basic indexes files and builds previews.")
+                   "Photos only rates previews and checks animal species. Basic indexes files and builds previews.")
         selected=st.multiselect("Source folders in priority order",sources,default=sources[:1])
         with st.expander("Schedule & resources"):
             quiet=st.checkbox("Reduce CPU use for local analysis")

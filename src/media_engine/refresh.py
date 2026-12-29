@@ -28,7 +28,8 @@ STAGES = (
 EXTRA=(("Wildlife tracks","field"),("Motion review","motion"))
 PHOTO=(("Rating photos","photo_ai"),)
 BEST=STAGES[:4]+PHOTO+STAGES[4:]+EXTRA+(("Comparing 9:16 crops","reframe"),)
-PRESETS={"Best":BEST,"Photos only":PHOTO,"Standard":STAGES,"Basic":STAGES[:2],"Deep":STAGES+EXTRA,
+PRESETS={"Best":BEST,"Photos only":PHOTO+(("Photo search & wildlife","intelligence","--photos-only"),),
+         "Standard":STAGES,"Basic":STAGES[:2],"Deep":STAGES+EXTRA,
          "Vertical composition":(("Comparing 9:16 crops","reframe"),),
          "Search & wildlife":STAGES[4:5],"Talking heads":STAGES[5:6],
          "Edit analysis":STAGES[6:],"Wildlife tracks":EXTRA[:1],"Motion review":EXTRA[1:],
