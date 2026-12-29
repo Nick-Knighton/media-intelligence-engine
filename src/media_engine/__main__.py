@@ -7,7 +7,7 @@ from . import config, database, scanner
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["scan", "preview", "thumbnails", "scenes", "sample"])
+    parser.add_argument("command", choices=["scan", "preview", "thumbnails", "scenes", "sample", "quality"])
     parser.add_argument("source", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--previews", action="store_true")
@@ -25,9 +25,9 @@ def main():
         print(dict(counts))
         return int(bool(counts["failed"]))
     with closing(database.connect(path)) as db:
-        if args.command == "sample":
+        if args.command in ("sample","quality"):
             from . import sampling
-            result = sampling.run(db, root, path.parent.parent, exe.with_name("ffmpeg.exe"))
+            result = sampling.run(db, root, path.parent.parent, exe.with_name("ffmpeg.exe"), metrics=args.command=="quality")
             print(dict(result))
             return int(bool(result["failed"]))
         if args.command == "scenes":

@@ -72,7 +72,7 @@ def extract(exe, path, item):
     return [(n*step, reason, scores[n], images[n]) for n, reason in select(scores, duration)]
 
 
-def run(db, root, work, exe):
+def run(db, root, work, exe, metrics=False):
     root, work = safety.validate(root, work)
     exe = safety.local(exe)
     if exe.name.lower() != "ffmpeg.exe" or exe.is_relative_to(root):
@@ -80,6 +80,13 @@ def run(db, root, work, exe):
     profile = json.dumps(dict(revision=REVISION, width=WIDTH, height=HEIGHT, step_us=STEP,
                               ffmpeg=metadata.execute(exe,"-version").splitlines()[0],
                               opencv=cv2.__version__), sort_keys=True)
+    if metrics:
+        from . import quality
+        profile = json.dumps(dict(revision=quality.REVISION,hz=quality.HZ,opencv=cv2.__version__,
+                                  ffmpeg=json.loads(profile)["ffmpeg"]),sort_keys=True)
+        db.execute("""CREATE TABLE IF NOT EXISTS quality_runs(
+            id INTEGER PRIMARY KEY,asset_id INTEGER REFERENCES media_assets(id),
+            profile TEXT,data TEXT,UNIQUE(asset_id,profile))""")
     counts = Counter()
     items = library.snapshot(work)[0]
     items = [a for a in items if a["kind"]=="Video"]
@@ -89,7 +96,8 @@ def run(db, root, work, exe):
         paths = [p for p in paths if p.is_relative_to(root)]
         if not paths:
             continue
-        if db.execute("SELECT id FROM sample_sets WHERE asset_id=? AND profile=?",
+        table = "quality_runs" if metrics else "sample_sets"
+        if db.execute(f"SELECT id FROM {table} WHERE asset_id=? AND profile=?",
                       (item["id"],profile)).fetchone():
             counts["cached"] += 1
             continue
@@ -102,6 +110,13 @@ def run(db, root, work, exe):
                 with safety.open_media(path) as handle:
                     if sha256(handle) != item["sha256"]:
                         raise ValueError("Source changed since indexing")
+                    if metrics:
+                        measurements = quality.extract(exe,path,item)
+                        with db:
+                            db.execute("INSERT INTO quality_runs(asset_id,profile,data) VALUES(?,?,?)",
+                                       (item["id"],profile,json.dumps(measurements)))
+                        counts["measured"] += 1
+                        break
                     rows = extract(exe, path, item)
                 with db:
                     sid = db.execute("INSERT INTO sample_sets(asset_id,profile) VALUES(?,?)",

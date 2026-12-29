@@ -42,9 +42,10 @@ def review(work,a):
     label = "Suggested tags" if status(a) in ("Unreviewed","Regenerated") else "Reviewed tags"
     st.html(f'<h3>{label} <small style="color:#73dfbd;font-size:14px"> · {escape(model)} · {status(a)}</small></h3>')
     st.text(result["description"])
-    tags("Subjects",result["subjects"]+result["animals"],"#87deff")
-    tags("Actions",result["actions"],"#ffc887")
-    tags("Categories",result["categories"]+result["environment"],"#73dfbd")
+    with st.expander("Subjects, actions & categories"):
+        tags("Subjects",result["subjects"]+result["animals"],"#87deff")
+        tags("Actions",result["actions"],"#ffc887")
+        tags("Categories",result["categories"]+result["environment"],"#73dfbd")
     if catalog.animals(a):
         info = a.get("species")
         if info is None:
@@ -106,12 +107,13 @@ def bulk(work,items,filename):
             st.rerun()
 
 
-def summary(a,name,spec,timing,size,place,image,work):
+def summary(a,name,spec,timing,size,place,image,work,chosen=None):
     loc = a["locations"][0]
     left,right = st.columns([1.45,1],gap="medium")
     movie = library.movie(work,a["sha256"]) if a["kind"]=="Video" else None
     if movie:
-        left.video(movie)
+        start = chosen["start_us"]//1000000 if chosen and chosen["end_us"]<=30000000 else 0
+        left.video(movie,start_time=start)
         left.caption("Silent preview · First 30 seconds" if (a["duration_us"] or 0)>30000000 else "Silent preview")
     elif image:
         left.image(image,width="stretch")
@@ -124,8 +126,6 @@ def summary(a,name,spec,timing,size,place,image,work):
         {escape(timing)}<br>{size}<br>
         <b style="color:#73dfbd">{escape(place)} · {escape(loc['camera'])}</b><br>
         <small style="color:#bfcbda">{escape(date(a['creation_time']))}</small></div>""")
-    if catalog.current(a):
-        review(work,a)
 
 
 def metadata(a,geography,show_shots):

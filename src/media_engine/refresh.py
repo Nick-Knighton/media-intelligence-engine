@@ -14,6 +14,9 @@ STAGES = (
     ("Sampling video", "restricted", "sample"),
     ("Tagging video", "vision"),
     ("Visual search & wildlife", "intelligence"),
+    ("Measuring quality", "restricted", "quality"),
+    ("Writing shot notes", "cinema"),
+    ("Preparing edit ranges", "editing"),
 )
 
 

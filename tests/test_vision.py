@@ -45,6 +45,7 @@ class Pilot(unittest.TestCase):
         initial = path.read_bytes()
         self.assertEqual(scanner.scan(db,root,probe)[0],"complete")
         self.assertEqual(sampling.run(db,root,work,exe),{"sampled":1,"frames":3})
+        self.assertEqual(sampling.run(db,root,work,exe,metrics=True),{"measured":1})
         self.assertEqual(path.read_bytes(),initial)
         reply = {key:[] for key in vision.FIELDS}
         reply.update(description="A test pattern.",subjects=["Pattern","pattern"])
@@ -60,6 +61,7 @@ class Pilot(unittest.TestCase):
         with patch.object(safety,"open_media",side_effect=AssertionError), \
              patch.object(vision,"request",side_effect=mock_server) as call:
             self.assertEqual(sampling.run(db,root,work,exe),{"cached":1})
+            self.assertEqual(sampling.run(db,root,work,exe,metrics=True),{"cached":1})
             vision.run(db)
             vision.run(db)
             self.assertEqual(sum(c.args[0]=="chat" for c in call.call_args_list),1)

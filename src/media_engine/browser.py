@@ -6,7 +6,7 @@ from html import escape
 from pathlib import PureWindowsPath
 import sqlite3
 import time
-from media_engine import refresh
+from media_engine import refresh, editing, selection
 
 import streamlit as st
 
@@ -80,10 +80,16 @@ def preview(a):
 
 
 @st.dialog("Media details", width="large")
-def inspect(a):
+def inspect(a,chosen=None):
     timing = f"{duration(a['duration_us'])} · {fps(a)}" if a["kind"] == "Video" else "Still image"
     details.summary(a,filename(a),resolution(a),timing,size(a["size_bytes"]),
-                    geography(a["locations"][0]),preview(a),work)
+                    geography(a["locations"][0]),preview(a),work,chosen)
+    if a.get("edit"):
+        selection.highlight(a,chosen)
+    if catalog.current(a):
+        details.review(work,a)
+    if a.get("edit"):
+        selection.analysis(a)
     if a.get("visual"):
         frames = library.sample_list(work,a["visual"]["sample_id"])
         with st.expander(f"Sampled frames · {len(frames)}"):
@@ -253,6 +259,23 @@ def location_filter(locations, section):
     return selected
 
 
+def filtered(subset):
+    with st.sidebar:
+        st.html('<div class="filter-title">Filters</div>')
+        locations = [loc for a in subset for loc in a["locations"]]
+        cameras = st.multiselect("Camera", sorted({l["camera"] for l in locations}))
+        selected = location_filter(locations, section)
+        orientations = st.multiselect("Orientation", sorted({"Horizontal", "Vertical"} |
+                                                            {a["orientation"] for a in subset}))
+        animals = st.multiselect("Animal",sorted({t for a in subset for t in animal_choices(a)}),
+                                 format_func=str.capitalize,placeholder="All animals")
+    return [a for a in subset if (not animals or animal_choices(a).intersection(animals))
+             and (not orientations or a["orientation"] in orientations)
+             and any((not cameras or l["camera"] in cameras) and
+                     (l["country"], l["subplace"]) in selected
+                     for l in a["locations"])]
+
+
 def browse(duplicates):
     st.title("Duplicate locations" if duplicates else "Footage library")
     subset = [a for a in assets if not duplicates or len(a["locations"]) > 1]
@@ -261,15 +284,8 @@ def browse(duplicates):
     if not subset:
         st.info("No duplicate locations found." if duplicates else "No footage indexed yet.")
         return
+    subset = filtered(subset)
     with st.sidebar:
-        st.html('<div class="filter-title">Filters</div>')
-        locations = [loc for a in subset for loc in a["locations"]]
-        cameras = st.multiselect("Camera", sorted({l["camera"] for l in locations}))
-        selected = location_filter(locations, duplicates)
-        orientations = st.multiselect("Orientation", sorted({"Horizontal", "Vertical"} |
-                                                            {a["orientation"] for a in subset}))
-        animals = st.multiselect("Animal",sorted({t for a in subset for t in animal_choices(a)}),
-                                 format_func=str.capitalize,placeholder="All animals")
         left, right = st.columns(2)
         video = left.checkbox("Videos", value=True, key="videos")
         photo = right.checkbox("Photos", value=False, key="photos")
@@ -284,11 +300,7 @@ def browse(duplicates):
                           label_visibility="collapsed")
     semantic = mode == "Visual similarity" and bool(query.strip())
     items = [a for a in subset if (video if a["kind"] == "Video" else photo)
-             and (not animals or animal_choices(a).intersection(animals))
-             and (not orientations or a["orientation"] in orientations)
-             and any((not cameras or l["camera"] in cameras) and
-                     (l["country"], l["subplace"]) in selected
-                     for l in a["locations"]) and (semantic or library.matches(a, query))]
+             and (semantic or library.matches(a, query))]
     if semantic:
         if not (work/"catalog.sqlite").exists():
             st.info("Build the local visual index first.")
@@ -316,7 +328,7 @@ def browse(duplicates):
         items.sort(key=lambda a:filename(a).casefold())
     st.caption(f"{len(items)} of {len(subset)} items  ·  {order}")
     if not items:
-        st.info("Select a country or place." if not selected else "No matches. Try a different search or clear the filters.")
+        st.info("No matches. Try a different search or clear the filters.")
     page = st.selectbox("Page", range(1, (len(items)+11)//12+1)) if len(items)>12 else 1
     for i, a in enumerate(items[(page-1)*12:page*12]):
         if i % 3 == 0:
@@ -347,7 +359,7 @@ def refresh_panel(work,runs):
         elif state.error:
             st.error(f"Stopped at {state.label}")
             st.text(state.error)
-            if "Tagging video" in state.label:
+            if "Tagging video" in state.label or "Writing shot notes" in state.label:
                 st.caption("Check the local model service (serve_vision.py), then retry. Cached work is kept.")
         elif state.progress:
             st.progress(1.0,text=state.label)
@@ -365,15 +377,19 @@ try:
     work = library.workspace()
     assets, runs = library.snapshot(work)
     catalog.attach(work,assets)
+    editing.attach(work,assets)
 except (OSError, ValueError, sqlite3.Error) as exc:
     st.error(f"Cannot read the local index. Check config.toml and run a scan first. {exc}")
     st.stop()
 
 with st.sidebar:
-    section = st.radio("View", ["Library", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
+    section = st.radio("View", ["Library", "Shot selection", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
     refresh_panel(work,runs)
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V2.5 · PILOT</div>')
-if section == "Scenes":
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V3.0</div>')
+if section == "Shot selection":
+    st.title("Shot selection")
+    selection.show(work,filtered([a for a in assets if a["kind"]=="Video"]),filename,inspect)
+elif section == "Scenes":
     scene_browser()
 elif section == "Scan history":
     history()

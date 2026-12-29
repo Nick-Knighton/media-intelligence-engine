@@ -1,6 +1,6 @@
 # Media Intelligence Engine
 
-Windows V2.5 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V3.0 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. Local video tagging is an optional step after scanning.
 
 ## Setup
@@ -202,8 +202,8 @@ resume. Explicit regeneration in Media details calls the local model.
 
 Set the fixed source folder under [refresh] in private config.toml. With no
 source configured, Refresh index only reloads the inventory. With a source,
-it starts a five-stage job for the active workspace. The Windows worker
-uses a low-integrity token for scanning, generating previews and sampling.
+it starts an eight-stage job for the active workspace. The Windows worker
+uses a low-integrity token for scanning, generating previews, sampling and measuring quality.
 The database and thumbnails output folders must be prepared for that worker.
 Never loosen permissions on footage. Tagging and visual search use only
 cached material. Start the local model service before refreshing.
@@ -253,3 +253,49 @@ labels cannot resolve gorilla subspecies. Check field notes before adding tags.
 For optional silent previews run the same restricted worker as for thumbnails
 with the preview command. Each MP4 covers up to the first 30 seconds and stays
 under the workspace thumbnails folder. The browser never opens source media.
+
+## V2.6–3.0 · Selecting shots
+
+Use Refresh index with the local model service running. The last three steps
+measure quality, write shot notes and combine the evidence into candidate ranges.
+The first quality pass verifies SHA-256 and decodes each full video under the
+restricted identity. The browser still reads cached media only. No additional
+models, external inference, transcription or editing software are required.
+
+In Library, open Inspect details to see a suggested four-second range (shorter
+for very short clips). Open Shot notes & framing for the longer description,
+composition, setting, movement, mood, energy, use and 9:16 crop suggestion.
+Moments & quality gives the timestamp of each sampled observation alongside
+the estimated range and technical flags. Source times are relative to clip start.
+The silent preview still covers only the first 30 seconds.
+
+In Shot selection, filter by camera, animal, location or orientation. Describe
+a scene or leave the search blank for technical and editorial ranking. Under
+Selection options set 1–60 seconds per shot, a maximum count and whether to
+prefer vertical crops or avoid similar takes. Each result includes a sample.
+Similar takes compares normalized mean SigLIP vectors to the group leader
+at a cosine threshold of 0.92. It suggests the take with the strongest technical
+score in its recommended window. Similar appearance does not establish that
+two videos show the same event. The separate Duplicates view uses file hashes.
+
+Save shot list downloads local JSON. The Python interface uses library.snapshot,
+catalog.attach and editing.attach followed by editing.shortlist and editing.manifest.
+The manifest contains filenames, hashes, tags, action, framing, crop suitability,
+quality warnings and source microsecond times with exclusive end. Resolve hashes
+against the current workspace before using the list. Keep exports private.
+No files are cut and no Resolve timeline is created.
+
+### Interpreting suggestions
+
+* The model sees sparse, chronological cached samples. Observations can miss
+  short actions and misinterpret motion. Check the suggested range before use.
+* The quality worker measures edge variance, near-black/white pixel share and
+  changes in median tracked motion at six samples per second on reduced images.
+  Uniform textures, intentional motion, moving subjects and dark scenes can
+  trigger misleading flags. The engine favors stable windows around observations.
+* Text retrieval ranks observed frames with SigLIP and uses quality and interest
+  as secondary evidence. A pilot cutoff of 0.05 and a gap of at most 0.055 from
+  the leading visual score suppress weak matches. Scores are not probabilities.
+* Quality runs live in the inventory. Shot notes, vectors and ranges live in
+  catalog.sqlite alongside separate human reviews. Cached results are versioned.
+  Increment the corresponding revision when changing model prompts or algorithms.

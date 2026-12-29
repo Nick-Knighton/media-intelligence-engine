@@ -116,6 +116,10 @@ def matches(item, query):
     from .catalog import current
     result = current(item)
     words = [v if isinstance(v, str) else " ".join(v) for v in result.values()]
+    if item.get("edit") and not item.get("review"):
+        notes = item["edit"]["notes"]
+        words.extend(v for v in notes.values() if isinstance(v,str))
+        words.extend(m["action"] for m in notes["observations"])
     text = " ".join([*words, item["sha256"], item["format_name"] or "",
                      item["kind"], item["orientation"],
                      *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "country", "place", "embedded_camera")),

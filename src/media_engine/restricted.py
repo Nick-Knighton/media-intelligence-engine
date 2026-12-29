@@ -15,7 +15,7 @@ import tomllib
 cfg = tomllib.loads(Path("config.toml").read_text(encoding="utf-8-sig"))
 work = Path(cfg["workspace"])
 source = Path(cfg["refresh"]["source"])
-if sys.argv[1:] not in (["scan"], ["preview"], ["sample"]) or c.sizeof(HANDLE) != 8:
+if sys.argv[1:] not in (["scan"], ["preview"], ["sample"], ["quality"]) or c.sizeof(HANDLE) != 8:
     raise SystemExit("Expected a fixed refresh step and 64-bit Python")
 orig,limited=HANDLE(),HANDLE()
 check(adv.OpenProcessToken(HANDLE(-1),0xB,c.byref(orig)))
