@@ -16,6 +16,18 @@ def clip(groups):
 
 
 class Catalog(unittest.TestCase):
+    def test_card_species_uses_detail_threshold(self):
+        item = clip(["gorilla"])
+        self.assertEqual(details.species_label(item),"Pending")
+        name = "Eastern gorilla (Gorilla beringei)"
+        for frames,votes in [(0,0),(1,1),(4,2)]:
+            item["species"] = dict(frames=frames,votes={name:votes})
+            self.assertEqual(details.species_label(item),"Inconclusive")
+        item["species"] = dict(frames=3,votes={name:2})
+        self.assertEqual(details.species_label(item),"Eastern gorilla · Suggested")
+        item["review"] = dict(data={"animals":[]})
+        self.assertEqual(details.species_label(item),"—")
+
     def test_dates(self):
         self.assertEqual(details.date("2025-02-04T00:09:23Z"),"FEB 4, 2025 · 12:09 AM UTC")
         self.assertEqual(details.date("2025:05:24 13:06:00"),"MAY 24, 2025 · 1:06 PM")

@@ -35,6 +35,24 @@ def status(a):
     return a.get("review",{}).get("status","Unreviewed")
 
 
+def species_candidate(info):
+    if info and info["frames"]:
+        return next((name for name,votes in info["votes"].items()
+                     if votes>=2 and votes>info["frames"]/2),None)
+
+
+def species_label(a):
+    if not catalog.animals(a):
+        return "—"
+    info = a.get("species")
+    if info is None:
+        return "Pending"
+    candidate = species_candidate(info)
+    if not candidate:
+        return "Inconclusive"
+    return candidate.split(" (",1)[0]+" · Suggested"
+
+
 def review(work,a):
     original = a["visual"]["result"]
     result = catalog.current(a)
@@ -53,10 +71,9 @@ def review(work,a):
         elif not info["frames"]:
             st.caption("Wildlife · No clear animal sample for identification")
         else:
-            votes = info["votes"]
-            winners = [n for n,v in votes.items() if v >= 2 and v > info["frames"]/2]
-            if winners:
-                tags("Possible ID",winners,"#dcb0ff")
+            candidate = species_candidate(info)
+            if candidate:
+                tags("Possible ID",[candidate],"#dcb0ff")
                 st.caption("BioCLIP 2 · Tentative species only. Verify before adding to Animals.")
             else:
                 st.caption("BioCLIP 2 · Inconclusive species identification")

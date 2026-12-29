@@ -21,7 +21,8 @@ st.html("""
 [class*="st-key-places_"] {padding-left:1.35rem;border-left:1px solid #425363;margin-left:.55rem}
 .eyebrow {color:#73dfbd;letter-spacing:.16em;font:600 12px monospace}
 [data-testid="stSidebarHeader"] {display:flex;align-items:center;justify-content:flex-end;position:relative;
-    padding:0 1rem 0 1.5rem;min-height:3.2rem;height:auto}
+    padding:0;min-height:3.2rem;height:auto}
+[data-testid="stSidebarHeader"] button {margin-right:-8px}
 [data-testid="stSidebarHeader"]::before {content:"MEDIA INTELLIGENCE";color:#73dfbd;
     position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
     font:600 12px monospace;letter-spacing:.13em}
@@ -124,15 +125,17 @@ def card(a):
         animals = "None detected" if catalog.current(a) else "Not analyzed"
     cameras = a["locations"][0]["camera"]
     places = geography(a["locations"][0])
+    description = catalog.current(a).get("description")
+    review_line = (f'<div class="desc"><b style="color:#73dfbd">{escape(details.status(a))}</b>'
+                   f' · {escape(description)}</div>' if description else "")
     with st.container(border=True):
         st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
             <div class="name">{escape(filename(a))}</div>
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}{label}</div>
-            <div class="desc"><b style="color:#87deff">Animal:</b> {escape(animals)}</div>""")
-        description = catalog.current(a).get("description")
-        if description:
-            st.html(f'<div class="desc"><b style="color:#73dfbd">{details.status(a)}</b> · {escape(description)}</div>')
+            <div class="desc"><b style="color:#87deff">Animal:</b> {escape(animals)}</div>
+            <div class="desc"><b style="color:#dcb0ff">Species:</b> {escape(details.species_label(a))}</div>
+            {review_line}""")
         if st.button("Inspect details", key=f"clip_{a['id']}", width="stretch"):
             inspect(a)
 

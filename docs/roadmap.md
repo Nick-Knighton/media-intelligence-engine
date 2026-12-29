@@ -1,10 +1,10 @@
 # Media Intelligence Engine roadmap
 
-**Current milestone · V2.2 — Local visual tagging pilot**
+**Current milestone · V3.0 — Local shot selection**
 
-The shared library now supports local sample-based descriptions and keyword search.
-Only the approved media folder is processed. Each later milestone needs
-a separate review before implementation.
+The shared library can recommend source ranges for an editing brief and export
+a JSON shot list. Media details keeps the suggested range visible and groups
+the supporting evidence in collapsed sections.
 
 ## Delivered
 
@@ -20,19 +20,32 @@ a separate review before implementation.
 | 2.0 | Local PySceneDetect analysis, timestamped shot previews and reusable results |
 | 2.1 | Representative frames and optional motion peaks for continuous shots |
 | 2.2 | Local Qwen3-VL 4B Instruct descriptions, searchable tags and sampled-frame inspection |
+| 2.3 | Tag and description review, corrections, reset and shared tags |
+| 2.4 | Offline visual similarity search across sampled frames and photo previews |
+| 2.5 | Animal filter, tentative BioCLIP 2 species on cards, silent previews and refresh progress |
+| 2.6 | Detailed shot notes, composition, camera movement, mood and vertical crop estimates |
+| 2.7 | Full-length sampling for edge detail, exposure clipping and motion consistency |
+| 2.8 | Suggested in/out points around observed actions with quality warnings |
+| 2.9 | Similar take groups, technical recommendations and a diversity option |
+| 3.0 | Brief-based shot selection, duration and crop preferences, reusable JSON shot lists |
+
+## Validate before expanding the library
+
+- Compare recommended ranges with manual selects, including moments missed between samples.
+- Check wildlife suggestions against known species. Keep uncertain results separate from reviews.
+- Test similar takes, camera aliases, offline drives and incremental refresh on a larger backup.
+- Measure processing time, cache size and search latency before scaling up.
 
 ## Proposed next stages
 
-| Version | Decision and deliverable |
+Each milestone needs a separate review before implementation.
+
+| Version | Proposed deliverable |
 | --- | --- |
-| 2.3 | Review, accept and correct suggested tags while preserving original model output |
-| 2.4 | Evaluate SigLIP 2 for local text-to-image semantic search |
-| 2.5 | Evaluate specialized wildlife identification on a manually verified set |
-| 2.6 | Assess footage quality and usability for editing |
-| 3.0 | Shared project memory, provider settings, usage reporting and creative references |
-| 4.0 | Short-form production using the shared library |
-| 5.0 | Long-form production using the same assets and analysis |
-| 6.0 | DaVinci Resolve integration and production automation |
+| 3.1 | Project memory, creative references, provider settings and usage or cost tracking |
+| 3.2 | Long-form production using shared shots and project-specific story structure |
+| 3.3 | Short-form production using the same library with vertical framing and pacing |
+| 3.4 | DaVinci Resolve integration, timeline handoff and relinking by content identity |
 
 Scene detection remains optional. Transcription is deferred until individual
 speech clips need it. Review suggestions against sampled frames before scaling
