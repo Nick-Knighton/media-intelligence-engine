@@ -65,7 +65,11 @@ def put(work,key,value):
 
 def save_note(work,a,note):
     with catalog.connect(work,True) as db:
-        catalog.store(db,a,"organize",json.dumps(note))
+        db.execute("BEGIN IMMEDIATE")
+        saved=json.loads(catalog.cached(db,a,"organize") or "{}")
+        saved.update(note)
+        catalog.store(db,a,"organize",json.dumps(saved))
+    a["personal"]=saved
 
 
 def size(work):

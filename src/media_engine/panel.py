@@ -122,12 +122,12 @@ def manage(work,index,assets):
 
 def personal(work,a,assets):
     info=a.get("personal",{})
-    with st.expander("Rating, collections & notes"):
+    with st.expander("Ratings and collections"):
+        st.caption("Stars save automatically. Select the same star again to clear your rating.")
         with st.form("notes_"+a["sha256"]):
             left,right=st.columns(2)
             favorite=left.checkbox("Favorite",info.get("favorite",False))
             rejected=right.checkbox("Reject from selections",info.get("rejected",False))
-            rating=st.slider("Rating · 0 means unrated",0,5,info.get("rating",0))
             groups=st.text_input("Collections · comma separated",", ".join(info.get("collections",[])))
             tags=st.text_input("Personal tags",", ".join(info.get("tags",[])))
             ids=info.get("species",[])
@@ -143,21 +143,21 @@ def personal(work,a,assets):
                     st.caption("Your other sightings here · "+", ".join(hints)+". Verify independently.")
                 ids=details.parse(st.text_input("Confirmed species or subspecies · comma separated",", ".join(ids)))
             notes=st.text_area("Personal notes",info.get("notes",""))
-            if st.form_submit_button("Save notes"):
-                management.save_note(work,a,dict(favorite=favorite,rejected=rejected,rating=rating,
+            if st.form_submit_button("Save changes"):
+                management.save_note(work,a,dict(favorite=favorite,rejected=rejected,
                     collections=details.parse(groups),tags=details.parse(tags),notes=notes,species=ids))
                 st.rerun()
 
 
-def extras(work,a):
+def extras(work,a,tabs):
     speech=a.get("speech",{})
     if speech.get("talking_head"):
-        with st.expander("Talking head · Local transcript"):
+        with tabs["Transcript"]:
             st.caption("Large face and speech detected. The speaker may be off camera.")
             for s in speech["segments"]:
                 st.text(f"{s['start']:.1f}–{s['end']:.1f}s   {s['text']}")
     if a.get("field"):
-        with st.expander("Wildlife · Suggested tracks"):
+        with tabs["Wildlife"]:
             rows=a["field"]["samples"]
             st.caption("Estimated boxes at sample times. Track numbers associate nearby observations. "
                        "Age, gaze and counts need review. The location label can help you verify a sighting.")
@@ -180,7 +180,7 @@ def extras(work,a):
                 st.text(f"#{obj['track']} · "+ " · ".join(obj[k] for k in ("animal","age","behavior","gaze","visibility")))
                 st.caption(f"Crop anchor · {obj['x']:.0%} across, {obj['y']:.0%} down the sample")
     if a.get("motion"):
-        with st.expander("Motion & slow motion"):
+        with tabs["Motion"]:
             st.caption(f"Up to {a['motion']['slowdown']}× slower at 24 fps based on recorded frame rate. "
                        "Timing estimates use reduced frames. Soft texture can resemble lost focus.")
             if a["motion"].get("anchors"):

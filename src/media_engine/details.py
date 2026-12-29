@@ -4,7 +4,7 @@ from calendar import month_abbr
 from html import escape
 import json
 import streamlit as st
-from . import catalog, library, vision
+from . import catalog, library, management, vision
 
 
 def date(value, utc=False):
@@ -19,12 +19,28 @@ def date(value, utc=False):
     return day if len(value)<=10 else f"{day} · {dt.hour%12 or 12}:{dt:%M %p} {zone}".rstrip()
 
 
-def tags(label, entries, color):
-    chips = "".join(f'<span style="display:inline-block;background:{color}18;color:{color};'
-                    f'padding:3px 10px;border-radius:8px;margin:2px">{escape(v)}</span>'
-                    for v in dict.fromkeys(entries))
-    st.html(f'<div style="display:grid;grid-template-columns:112px 1fr;align-items:baseline">'
-            f'<b>{label}</b><div>{chips or "—"}</div></div>')
+def tag_chips(a):
+    result=catalog.current(a)
+    personal=a.get("personal",{})
+    seen=set()
+    chips=[]
+    for color,values in [
+        ("#dcb0ff",personal.get("species",[])+personal.get("tags",[])),
+        ("#87deff",result.get("animals",[])+result.get("subjects",[])),
+        ("#ffc887",result.get("actions",[])),
+        ("#73dfbd",result.get("categories",[])+result.get("environment",[]))]:
+        for value in values:
+            key=value.strip().casefold()
+            if key and key not in seen:
+                seen.add(key)
+                chips.append(f'<span style="background:{color}18;color:{color};padding:2px 8px;'
+                             f'border-radius:6px;font-size:13px;overflow-wrap:anywhere">{escape(value)}</span>')
+    return '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px">'+"".join(chips)+'</div>' if chips else ""
+
+
+def save_stars(work,a,key):
+    value=st.session_state[key]
+    management.save_note(work,a,{"rating":0 if value is None else value+1})
 
 
 def parse(value):
@@ -59,28 +75,22 @@ def review(work,a):
     original = a["visual"]["result"]
     result = catalog.current(a)
     model = json.loads(a["visual"]["profile"])["model"]
-    label = "Suggested tags" if status(a) in ("Unreviewed","Regenerated") else "Reviewed tags"
-    st.html(f'<h3>{label} <small style="color:#73dfbd;font-size:14px"> · {escape(model)} · {status(a)}</small></h3>')
-    st.text(result["description"])
-    with st.expander("Subjects, actions & categories"):
-        tags("Subjects",result["subjects"]+result["animals"],"#87deff")
-        tags("Actions",result["actions"],"#ffc887")
-        tags("Categories",result["categories"]+result["environment"],"#73dfbd")
-    if catalog.animals(a):
-        info = a.get("species")
-        if info is None:
-            st.caption("Wildlife check pending · Rebuild the local visual index.")
-        elif not info["frames"]:
-            st.caption("Wildlife · No clear animal sample for identification")
-        else:
-            candidate = species_candidate(info)
-            if candidate:
-                tags("Possible ID",[candidate],"#dcb0ff")
-                st.caption(f"BioCLIP 2 · {info['votes'][candidate]} of {info['frames']} eligible frames agree. "
-                           "This is frame agreement, not subspecies confidence.")
-            else:
-                st.caption("BioCLIP 2 · Inconclusive species identification")
     with st.expander("Review or correct tags"):
+        st.caption(f"{status(a)} · {model}")
+        if catalog.animals(a):
+            info = a.get("species")
+            if info is None:
+                st.caption("Wildlife check pending · Rebuild the local visual index.")
+            elif not info["frames"]:
+                st.caption("Wildlife · No clear animal sample for identification")
+            else:
+                candidate = species_candidate(info)
+                if candidate:
+                    st.text("Possible species · "+candidate)
+                    st.caption(f"BioCLIP 2 · {info['votes'][candidate]} of {info['frames']} eligible frames agree. "
+                               "This is frame agreement, not subspecies confidence.")
+                else:
+                    st.caption("BioCLIP 2 · Inconclusive species identification")
         st.caption("Enter comma-separated tags. Only Animals triggers a wildlife check on the next index build.")
         with st.form("review_"+a["sha256"]+"_"+status(a)):
             data = {"description":st.text_area("Description",result["description"])}
@@ -145,7 +155,18 @@ def summary(a,name,spec,timing,size,place,image,work,chosen=None):
         <b style="color:#87deff">{escape(spec)} · {escape(a['orientation'])}</b><br>
         {escape(timing)}<br>{size}<br>
         <b style="color:#73dfbd">{escape(place)} · {escape(loc['camera'])}</b><br>
-        <small style="color:#bfcbda">{escape(date(a['creation_time']))}</small></div>""")
+        <small style="color:#bfcbda">{escape(date(a['creation_time']))}</small></div>
+        {tag_chips(a)}""")
+    key="stars_"+a["sha256"]
+    rating=a.get("personal",{}).get("rating",0)
+    with right.container(horizontal=True,vertical_alignment="center",gap="small"):
+        stars=st.feedback("stars",default=rating-1 if rating else None,key=key,
+                          on_change=save_stars,args=(work,a,key))
+        st.caption("Unrated" if stars is None else f"{stars+1} / 5")
+    if catalog.current(a):
+        left.text(catalog.current(a)["description"])
+        if catalog.animals(a):
+            left.caption("Species · "+species_label(a))
 
 
 def metadata(a,geography,show_shots):
@@ -155,13 +176,15 @@ def metadata(a,geography,show_shots):
     st.caption("Last seen · "+date(loc["last_seen_at"],True))
     if loc.get("status")=="not_seen":
         st.warning("Missing during the last complete scan.")
-    with st.expander("Folder history"):
+    with st.expander("File details and folder history"):
+        technical,history=st.tabs(["Technical details","Folder history"])
+    with history:
         for h in a.get("history",[]):
             st.text(h["observed_path"])
             st.caption(f"First seen · {date(h['first_seen'],True)}    /    Last seen · {date(h['last_seen'],True)}")
         for l in a["locations"][1:]:
             st.text(l["absolute_path"])
-    with st.expander("Technical details & analysis"):
+    with technical:
         st.caption(f"Indexed · {date(a['indexed_at'],True)} · {a['format_name']}")
         for l in a["locations"]:
             st.text(f"{geography(l)} ({l.get('place_source','Folder')}) · {l['camera']} ({l['camera_source']})")

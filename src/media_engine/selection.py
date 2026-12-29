@@ -25,13 +25,13 @@ def highlight(a,chosen=None):
     if moment["warnings"]:
         st.caption("Check before cutting · "+" · ".join(moment["warnings"]))
     if moment["end_us"]>30000000:
-        st.caption("This range extends beyond the silent preview. See Sampled frames.")
+        st.caption("This range extends beyond the silent preview. See the Frames tab.")
 
 
-def analysis(a):
+def analysis(a,tabs):
     report = a["edit"]
     notes = report["notes"]
-    with st.expander("Shot notes & framing"):
+    with tabs["Shot notes"]:
         st.text(notes["description"])
         for title,keys in [("Composition",("shot","angle","framing")),("Camera",("movement",)),
                            ("Setting",("environment","lighting")),("Mood",("mood","energy")),
@@ -40,7 +40,7 @@ def analysis(a):
                     f'<b style="color:#87deff">{title}</b><span>'+
                     escape(" · ".join(notes[k] for k in keys))+"</span></div>")
         st.caption(f"{notes['profile']['model']} · Inferred from sampled frames. Verify motion and crop.")
-    with st.expander("Moments & quality"):
+    with tabs["Quality & timing"]:
         st.caption("Ranges are estimates around sampled actions. Source times use minutes, seconds and milliseconds.")
         st.dataframe([{"Suggested range":span(m),"Observed at":timecode(m["observed_us"]),
                        "Action":m["action"],"Check":", ".join(m["warnings"]) or "—"}

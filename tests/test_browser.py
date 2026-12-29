@@ -1,15 +1,45 @@
 import os
 import unittest
+import tempfile
 from unittest.mock import patch
 from pathlib import Path
 
 os.environ["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
 from streamlit.testing.v1 import AppTest
 
-from media_engine import library
+from media_engine import library, management, details
 
 
 class Browser(unittest.TestCase):
+    def test_star_rating(self):
+        with tempfile.TemporaryDirectory(dir=library.workspace()) as tmp:
+            clip=dict(sha256="f"*64)
+            management.save_note(Path(tmp),clip,dict(rating=2,collections=["Best"],notes="Keep"))
+            app=AppTest.from_string("""
+from pathlib import Path
+import streamlit as st
+from media_engine import catalog,details
+work=Path(st.session_state["folder"])
+a=dict(sha256="f"*64,kind="Photo",orientation="Horizontal",creation_time=None,
+       locations=[dict(camera="Camera")])
+catalog.attach(work,[a])
+details.summary(a,"Test","HD","Photo","1 MB","Place",None,work)
+st.session_state["saved"]=a["personal"]
+""")
+            app.session_state["folder"]=tmp
+            app.run()
+            self.assertEqual(app.get("feedback")[0].value,1)
+            for star,rating in [(4,5),(0,1),(None,0)]:
+                app.get("feedback")[0].set_value(star).run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.session_state["saved"],dict(rating=rating,collections=["Best"],notes="Keep"))
+
+    def test_visible_tags(self):
+        chips=details.tag_chips(dict(personal=dict(tags=["Forest"]),
+            review=dict(data=dict(environment=["forest"],actions=["<walking>"]))))
+        self.assertEqual(chips.casefold().count("forest"),1)
+        self.assertIn("&lt;walking&gt;",chips)
+
     def test_invalid_thumbnail_key(self):
         with self.assertRaises(ValueError):
             library.thumbnail(Path.cwd(), "../test")

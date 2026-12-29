@@ -80,29 +80,36 @@ def preview(a):
         return None
 
 
-@st.dialog("Media details", width="large")
+@st.dialog("Media details", width="large",on_dismiss="rerun")
 def inspect(a,chosen=None):
     timing = f"{duration(a['duration_us'])} · {fps(a)}" if a["kind"] == "Video" else "Still image"
     details.summary(a,filename(a),resolution(a),timing,size(a["size_bytes"]),
                     geography(a["locations"][0]),preview(a),work,chosen)
-    if a.get("edit"):
-        selection.highlight(a,chosen)
+    panel.personal(work,a,assets)
+    if catalog.current(a):
+        details.review(work,a)
     frames=library.sample_list(work,a["visual"]["sample_id"]) if a.get("visual") else []
     if a.get("portrait"):
         studio.framing(work,library_index,a,frames,chosen)
-    if catalog.current(a):
-        details.review(work,a)
-    if a.get("edit"):
-        selection.analysis(a)
-    if a.get("visual"):
-        with st.expander(f"Sampled frames · {len(frames)}"):
-            for i,frame in enumerate(frames):
-                if i%3 == 0:
-                    cols = st.columns(3)
-                cols[i%3].image(frame["jpeg"],width="stretch",
-                    caption=f"{timestamp(frame['timestamp_us'])} · {frame['reason']}")
-    panel.extras(work,a)
-    panel.personal(work,a,assets)
+    sections=[name for name,available in [
+        ("Shot notes",a.get("edit")),("Frames",frames),("Quality & timing",a.get("edit")),
+        ("Transcript",a.get("speech",{}).get("talking_head")),
+        ("Wildlife",a.get("field")),("Motion",a.get("motion"))] if available]
+    if sections:
+        with st.expander("Shot analysis and samples",expanded=chosen is not None):
+            tabs=dict(zip(sections,st.tabs(sections)))
+            if a.get("edit"):
+                with tabs["Shot notes"]:
+                    selection.highlight(a,chosen)
+                selection.analysis(a,tabs)
+            if frames:
+                with tabs["Frames"]:
+                    for i,frame in enumerate(frames):
+                        if i%3 == 0:
+                            cols = st.columns(3)
+                        cols[i%3].image(frame["jpeg"],width="stretch",
+                            caption=f"{timestamp(frame['timestamp_us'])} · {frame['reason']}")
+            panel.extras(work,a,tabs)
     details.metadata(a,geography,show_shots)
 
 
