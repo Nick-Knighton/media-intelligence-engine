@@ -18,6 +18,7 @@ class Query(BaseModel):
     collection:str=""
     favorites:bool=False
     talking_head:bool=False
+    minimum_rating:int=Field(0,ge=0,le=5)
     minimum_seconds:int=Field(0,ge=0,le=86400)
     limit:int=Field(10,ge=1,le=50)
     seconds:int=Field(4,ge=1,le=60)
@@ -56,7 +57,7 @@ def create(work,token):
 
     def pool(q,items=None):
         return retrieval.filters(retrieval.load(work) if items is None else items,camera=q.camera,location=q.location,
-            animal=q.animal,orientation=q.orientation,minimum_seconds=q.minimum_seconds,
+            animal=q.animal,orientation=q.orientation,minimum_seconds=q.minimum_seconds,minimum_rating=q.minimum_rating,
             favorites=q.favorites,collection=q.collection,talking_head=q.talking_head,
             suitability=q.suitability,rejected=getattr(q,"include_rejected",False))
 

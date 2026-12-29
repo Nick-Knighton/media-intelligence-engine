@@ -10,6 +10,23 @@ import streamlit as st
 from . import catalog,details,jobs,library,management,refresh,selection,vision
 
 
+def create():
+    st.title("Create a new media library")
+    st.caption("Each library has its own index, ratings, collections and previews. Original files stay in place.")
+    with st.form("new_library"):
+        name=st.text_input("Library name",max_chars=64)
+        source=st.text_input("Media folder",placeholder="Absolute local NTFS directory")
+        st.caption("Creation opens an empty library. Choose Refresh index to start processing.")
+        if st.form_submit_button("Create library",type="primary",disabled=refresh.engine.state.running):
+            try:
+                idx=management.create_library(name,source)
+            except (OSError,ValueError,sqlite3.Error) as exc:
+                st.error(str(exc))
+            else:
+                st.session_state.open_library=idx
+                st.rerun()
+
+
 def manage(work,index,assets):
     st.title("Library management")
     engine=refresh.engine
@@ -32,8 +49,8 @@ def manage(work,index,assets):
             st.rerun()
     if sources:
         preset=st.selectbox("Processing preset",list(refresh.PRESETS))
-        st.caption("Basic indexes and previews. Standard includes edit analysis and the face gate. "
-                   "Deep adds animal tracks and motion review. Vertical composition compares portrait crops on cached frames. Other choices update individual stages.")
+        st.caption("Best includes photo ratings, video analysis, wildlife tracking, motion and 9:16 framing. "
+                   "Photos only uses cached previews. Basic indexes files and builds previews.")
         selected=st.multiselect("Source folders in priority order",sources,default=sources[:1])
         with st.expander("Schedule & resources"):
             quiet=st.checkbox("Reduce CPU use for local analysis")

@@ -35,7 +35,7 @@ def compact(a):
         camera=loc["camera"],country=loc["country"],place=loc["place"],
         orientation=a["orientation"],portrait=a.get("portrait",{}).get("rating"),
         description=result.get("description",""),animals=catalog.animals(a),
-        shot=notes.get("shot"),mood=notes.get("mood"),rating=a.get("personal",{}).get("rating",0))
+        shot=notes.get("shot"),mood=notes.get("mood"),rating_source=catalog.rating_source(a),photo_analysis=catalog.photo_info(a),rating=catalog.rating(a))
 
 
 def detail(a):

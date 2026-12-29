@@ -72,9 +72,10 @@ def species_label(a):
 
 
 def review(work,a):
-    original = a["visual"]["result"]
+    source=a.get("photo") or a["visual"]
+    original = source["result"]
     result = catalog.current(a)
-    model = json.loads(a["visual"]["profile"])["model"]
+    model = (source["profile"] if a.get("photo") else json.loads(source["profile"]))["model"]
     with st.expander("Review or correct tags"):
         st.caption(f"{status(a)} · {model}")
         if catalog.animals(a):
@@ -158,11 +159,15 @@ def summary(a,name,spec,timing,size,place,image,work,chosen=None):
         <small style="color:#bfcbda">{escape(date(a['creation_time']))}</small></div>
         {tag_chips(a)}""")
     key="stars_"+a["sha256"]
-    rating=a.get("personal",{}).get("rating",0)
+    rating=catalog.rating(a)
     with right.container(horizontal=True,vertical_alignment="center",gap="small"):
         stars=st.feedback("stars",default=rating-1 if rating else None,key=key,
                           on_change=save_stars,args=(work,a,key))
-        st.caption("Unrated" if stars is None else f"{stars+1} / 5")
+        st.caption("Unrated" if stars is None else f"{stars+1} / 5 · {catalog.rating_source(a)}")
+    if a.get("photo"):
+        photo=a["photo"]
+        right.caption(f"AI suggestion · {photo['stars']}/5 · {photo['reason']}")
+        left.caption("Suggested use · "+photo["use"])
     if catalog.current(a):
         left.text(catalog.current(a)["description"])
         if catalog.animals(a):

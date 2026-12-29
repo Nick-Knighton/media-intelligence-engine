@@ -25,7 +25,23 @@ def connect(work, write=False):
 
 
 def current(a):
-    return a.get("review", {}).get("data", a.get("visual", {}).get("result", {}))
+    return a.get("review", {}).get("data", a.get("visual",a.get("photo",{})).get("result", {}))
+
+
+def rating(a):
+    return a.get("personal",{}).get("rating",a.get("photo",{}).get("stars",0))
+
+
+def rating_source(a):
+    if "rating" in a.get("personal",{}):
+        return "Personal" if rating(a) else "Unrated"
+    return "AI" if a.get("photo") else "Unrated"
+
+
+def photo_info(a):
+    info=a.get("photo")
+    if info:
+        return {key:info[key] for key in ("stars","reason","use","profile")}
 
 
 def animals(a):
@@ -59,6 +75,10 @@ def attach(work, items):
             row = db.execute("SELECT status,data,updated FROM reviews WHERE sha=?", (a["sha256"],)).fetchone()
             if row:
                 a["review"] = dict(status=row[0],data=json.loads(row[1]),updated=row[2])
+            if a.get("kind")=="Photo":
+                raw=cached(db,a,"photo-ai")
+                if raw:
+                    a["photo"]=json.loads(raw)
             personal=cached(db,a,"organize")
             if personal:
                 a["personal"]=json.loads(personal)

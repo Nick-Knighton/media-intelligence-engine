@@ -1,11 +1,11 @@
 # Media Intelligence Engine
 
-Windows V3.10 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V4.0 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. Local video tagging is an optional step after scanning.
 
-Use **Project catalog** to browse complete inventories and **Vertical reframing** in clip details to review 9:16 crops.
+Use **Search → Project catalog** to browse complete inventories and **Vertical reframing** in clip details to review 9:16 crops.
 
-Read the [V3.10 operating guide](docs/operations.md) for the current presets, optional models, library controls, search, privacy and API setup.
+Read the [V4.0 operating guide](docs/operations.md) for the current presets, optional models, library controls, search, privacy and API setup.
 
 ## Setup
 
@@ -206,7 +206,7 @@ resume. Explicit regeneration in Media details calls the local model.
 
 Set the fixed source folder under [refresh] in private config.toml. With no
 source configured, Refresh index only reloads the inventory. With a source,
-it starts a nine-stage job for the active workspace. The Windows worker
+it starts the Best preset with photo ratings, motion, wildlife and vertical framing for the active workspace. The Windows worker
 uses a low-integrity token for scanning, generating previews, sampling, measuring quality and selectively transcribing talking heads.
 The database and thumbnails output folders must be prepared for that worker.
 Never loosen permissions on footage. Tagging and visual search use only

@@ -26,7 +26,9 @@ STAGES = (
 
 
 EXTRA=(("Wildlife tracks","field"),("Motion review","motion"))
-PRESETS={"Standard":STAGES,"Basic":STAGES[:2],"Deep":STAGES+EXTRA,
+PHOTO=(("Rating photos","photo_ai"),)
+BEST=STAGES[:4]+PHOTO+STAGES[4:]+EXTRA+(("Comparing 9:16 crops","reframe"),)
+PRESETS={"Best":BEST,"Photos only":PHOTO,"Standard":STAGES,"Basic":STAGES[:2],"Deep":STAGES+EXTRA,
          "Vertical composition":(("Comparing 9:16 crops","reframe"),),
          "Search & wildlife":STAGES[4:5],"Talking heads":STAGES[5:6],
          "Edit analysis":STAGES[6:],"Wildlife tracks":EXTRA[:1],"Motion review":EXTRA[1:],
@@ -82,7 +84,7 @@ class Engine:
             self.action=action
             management.put(self.work,"control",dict(id=self.ident,action=action))
 
-    def start(self,index=0,sources=(0,),preset="Standard",when=0,quiet=False,resume=None):
+    def start(self,index=0,sources=(0,),preset="Best",when=0,quiet=False,resume=None):
         with self.lock:
             if self.state.running:
                 return False
@@ -130,7 +132,7 @@ class Engine:
                     env=dict(MIE_LIBRARY=str(index),MIE_SOURCE=str(sid),MIE_JOB=self.ident,
                              MIE_CONTROL_WORK=str(self.work),MIE_ROOT=source)
                     model=management.read(self.work,"model",{})
-                    if model.get("name") and args[0] in ("vision","cinema"):
+                    if model.get("name") and args[0] in ("vision","cinema","photo_ai","reframe"):
                         env["MIE_MODEL"]=model.get("notes",model["name"]) if args[0]=="cinema" else model["name"]
                         if model.get("hint"):
                             env["MIE_HINT"]="\n"+model["hint"]

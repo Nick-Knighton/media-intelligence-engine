@@ -15,6 +15,25 @@ def check(ok):
         raise c.WinError(c.get_last_error())
 
 
+def create_worker_output(parent,leaf):
+    """Create only new database and preview directories with an inheritable low label."""
+    if leaf not in ("database","thumbnails"):
+        raise ValueError("Unexpected worker output directory")
+    target=local(parent)/leaf
+
+    class Attributes(c.Structure):
+        _fields_=[("size",DWORD),("descriptor",HANDLE),("inherit",DWORD)]
+
+    descriptor=HANDLE()
+    check(adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        "S:(ML;OICI;NW;;;LW)",1,c.byref(descriptor),None))
+    try:
+        attrs=Attributes(c.sizeof(Attributes),descriptor,0)
+        check(kernel.CreateDirectoryW(str(target),c.byref(attrs)))
+    finally:
+        kernel.LocalFree(descriptor)
+
+
 def permissions(path):
     # OWNER | GROUP | DACL | mandatory integrity label. AccessCheck needs an impersonation token.
     descriptor, token, duplicate = HANDLE(), HANDLE(), HANDLE()

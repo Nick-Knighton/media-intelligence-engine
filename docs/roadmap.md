@@ -1,6 +1,6 @@
 # Media Intelligence Engine roadmap
 
-**Current milestone · V3.10 — Project catalog and vertical reframing**
+**Current milestone · V4.0 — Photo intelligence and simplified navigation**
 
 This repository owns the library, analysis, organization and read-only
 retrieval contract. Long-form and short-form production belong in separate
@@ -40,7 +40,19 @@ See the [operating guide](operations.md) for setup and limits.
 | 3.9 | Complete filtered inventories, stable catalog pages, batch details, contact sheets and visually similar alternatives |
 | 3.10 | 9:16 candidate ranges, optional local crop comparisons, manual framing review and short-range motion paths |
 
-## V4.0 · Project readiness — proposed release gate
+## V4.0 · Delivered
+
+- Local photo descriptions, tags, suggested editorial uses and 1–5 star recommendations. Personal ratings take precedence.
+- Best processing by default, with targeted presets for fast updates.
+- Four sidebar destinations, isolated library creation and a selector when more than one library exists.
+
+## V5.0 · Planned
+
+- Reference videos with time-coded notes on what the editor likes about pacing, transitions, sound and composition. Keep references separate from production footage.
+- Graphic assets and animations with descriptions of purpose, movement, transparency and loop behavior. Support searches such as “rotating arrow prompting viewers to rotate a phone”.
+- A dedicated library chooser with names, summaries and recent work. Keep collections, reviews and project searches scoped to the selected library.
+
+## Outstanding production validation
 
 - Validate human-reviewed selects, talking heads and wildlife examples across different cameras, landscapes and lighting. Measure missed subjects and false positives.
 - Benchmark a large multi-drive backup, disconnect and reconnect drives, and test interruption and restore. Document storage and indexing budgets.

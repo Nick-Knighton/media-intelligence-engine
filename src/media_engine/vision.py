@@ -91,10 +91,16 @@ def regenerate(work,a,selected=None,hint=""):
         config=management.read(work,"model",{})
         selected=config.get("name",MODEL)
         hint=config.get("hint","")
-    options, _ = settings(selected)
-    frames = library.sample_list(work,a["visual"]["sample_id"])
     token=usage_work.set(work)
     try:
+        if a.get("photo"):
+            from . import photo_ai
+            jpeg=library.thumbnail(work,a["sha256"])
+            if not jpeg:
+                raise ValueError("Missing photo preview")
+            return photo_ai.analyze(jpeg,photo_ai.profile(selected))["result"]
+        options, _ = settings(selected)
+        frames=library.sample_list(work,a["visual"]["sample_id"])
         return infer([base64.b64encode(f["jpeg"]).decode("ascii") for f in frames], options,selected,"\n"+hint if hint else "")
     finally:
         usage_work.reset(token)

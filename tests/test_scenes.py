@@ -59,11 +59,12 @@ class Shots(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         with patch.object(library, "workspace", return_value=work):
             app = AppTest.from_file(str(Path("src/media_engine/browser.py").resolve())).run()
-            app.radio[0].set_value("Scenes").run()
+            app.radio[0].set_value("Search").run()
+            next(s for s in app.selectbox if s.label=="Search mode").set_value("Scenes").run()
             self.assertFalse(app.exception)
             self.assertEqual([m.value for m in app.metric], ["2 / 2", "4", "2"])
             app.checkbox[0].check().run()
-            self.assertEqual(len(app.selectbox[0].options), 1)
+            self.assertEqual(len(app.selectbox[1].options), 1)
             self.assertEqual(len(app.dataframe[0].value), 3)
         (root/"steady.mp4").write_bytes(b"changed fixture")
         self.assertEqual(scenes.run(db,root,work,ffmpeg,force=True)["failed"],1)

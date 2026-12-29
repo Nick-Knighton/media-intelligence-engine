@@ -14,11 +14,13 @@ def load(work):
 
 
 def filters(items,camera="",location="",animal="",orientation="",minimum_seconds=0,
-            favorites=False,collection="",talking_head=False,rejected=False,suitability=()):
+            favorites=False,collection="",talking_head=False,rejected=False,suitability=(),minimum_rating=0):
     result=[]
     for a in items:
         personal=a.get("personal",{})
         if personal.get("rejected") and not rejected:
+            continue
+        if catalog.rating(a)<minimum_rating:
             continue
         if suitability and a.get("portrait",{}).get("rating") not in suitability:
             continue
@@ -100,7 +102,7 @@ def search(work,items,query="",image=None):
     threshold=max(.65,max(scores.values(),default=0)-.15) if image else max(.05,max(scores.values(),default=0)-.055)
     def rank(a):
         digest=a["sha256"]
-        return (digest in exact,scores.get(digest,-1),a.get("personal",{}).get("rating",0))
+        return (digest in exact,scores.get(digest,-1),catalog.rating(a))
     return sorted([a for a in items if a["sha256"] in exact or scores.get(a["sha256"],-1)>=threshold],
                   key=rank,reverse=True)
 
@@ -113,5 +115,5 @@ def record(a):
                 country=loc["country"],place=loc["place"],camera=loc["camera"],
                 vertical_suitability=a.get("portrait",{}).get("rating"),
                 tags=catalog.current(a),talking_head=a.get("speech",{}).get("talking_head",False),
-                species_evidence=a.get("species"),confirmed_species=a.get("personal",{}).get("species",[]),rating=a.get("personal",{}).get("rating",0),
+                species_evidence=a.get("species"),confirmed_species=a.get("personal",{}).get("species",[]),rating_source=catalog.rating_source(a),photo_analysis=catalog.photo_info(a),rating=catalog.rating(a),
                 ranges=a.get("edit",{}).get("moments",[]))

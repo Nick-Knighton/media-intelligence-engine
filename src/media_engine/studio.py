@@ -20,7 +20,7 @@ def framing(work,index,a,frames,chosen):
     with st.expander("Vertical reframing · "+info["rating"]):
         st.markdown(f"**{info['source']}** · {info['reason']}")
         if info["source"]=="Basic estimate":
-            st.caption("For a closer check run Vertical composition under Manage.")
+            st.caption("For a closer check run Vertical composition in Scan history → Processing and settings.")
         if not frames:
             st.caption("Refresh the samples before comparing crops.")
             return

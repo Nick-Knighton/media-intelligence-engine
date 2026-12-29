@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import json
 import os
+from uuid import uuid4, UUID
 from pathlib import Path
 import sqlite3
 import tomllib
@@ -16,7 +17,43 @@ def settings():
 def registry():
     cfg=settings()
     default=dict(workspace=cfg["workspace"],sources=[cfg["refresh"]["source"]] if cfg.get("refresh",{}).get("source") else [])
-    return [default,*cfg.get("libraries",[])]
+    entries=[default,*cfg.get("libraries",[])]
+    base=Path(cfg["workspace"])
+    for entry in read(base,"created-libraries",[]):
+        ident=UUID(entry["id"]).hex
+        entries.append(dict(name=entry["name"],workspace=str(base/"libraries"/ident)))
+    return entries
+
+
+def create_library(name,source):
+    """Prepare fresh output folders in the approved workspace, never in a source."""
+    from . import database
+    name=name.strip()
+    entries=registry()
+    if not name or len(name)>64 or any(name.casefold()==(e.get("name") or Path(e["workspace"]).name).casefold()
+                                      for e in entries):
+        raise ValueError("Choose a unique library name of 1–64 characters.")
+    path=source_folder(source)
+    base=folder(0)
+    parent=base/"libraries"
+    parent.mkdir(exist_ok=True)
+    ident=uuid4().hex
+    dest=safety.local(parent)/ident
+    dest.mkdir()
+    for leaf in ("database","thumbnails"):
+        safety.create_worker_output(dest,leaf)
+    with closing(database.connect(dest/"database"/"media.db")):
+        pass
+    put(dest,"sources",[str(path)])
+    with catalog.connect(base,True) as db:
+        db.execute("BEGIN IMMEDIATE")
+        key={"sha256":"settings"}
+        saved=json.loads(catalog.cached(db,key,"created-libraries") or "[]")
+        if any(e["name"].casefold()==name.casefold() for e in saved):
+            raise ValueError("That library name is already in use.")
+        saved.append(dict(id=ident,name=name))
+        catalog.store(db,key,"created-libraries",json.dumps(saved))
+    return next(i for i,e in enumerate(registry()) if Path(e["workspace"])==dest)
 
 
 def active(index=None):
@@ -37,7 +74,7 @@ def roots(index=None):
     return list(dict.fromkeys(sources))
 
 
-def register(work,source):
+def source_folder(source):
     path=safety.local(Path(source))
     if not path.is_dir() or path==Path(path.anchor):
         raise ValueError("Select a footage directory")
@@ -47,6 +84,11 @@ def register(work,source):
             raise ValueError("Source and workspace must be separate")
     if path.is_relative_to(Path.cwd()) or Path.cwd().is_relative_to(path):
         raise ValueError("Keep the project outside footage")
+    return path
+
+
+def register(work,source):
+    path=source_folder(source)
     put(work,"sources",list(dict.fromkeys([*read(work,"sources",[]),str(path)])))
 
 

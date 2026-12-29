@@ -1,4 +1,17 @@
-# Operating the standalone library · V3.10
+# Operating the standalone library · V4.0
+
+## Navigation
+
+- **Library** opens the grid. Enable Photos and sort by Top rated to see stills.
+- **Search** combines keywords and visual similarity. Use the mode menu for Project catalog, Shot selection, Scenes or Duplicates.
+- **Scan history** includes a Processing and settings toggle for presets, folders, backups and models.
+- **Create a new media library** takes a name and source folder. It creates a separate index under the original workspace’s libraries directory and registers it in the original catalog. The restricted worker gets low-integrity output directories for its database and previews. No source permissions change. Use Refresh index to begin. A selector appears for multiple libraries.
+
+## Photo suggestions
+
+Best and Photos only use the local vision model on cached photo previews. A suggestion includes tags, description, an editorial use, stars and a short reason. Preview resolution limits judgments about sharpness. Photos skip video-specific timing, motion and speech analysis. Missing previews require Basic or Best first.
+
+The displayed rating drives minimum rating filters, sorting and exports. Your selection overrides the AI suggestion. Clearing the stars explicitly marks the item unrated. The original AI suggestion remains visible. Project clients can send `{"kind":"Photo","minimum_rating":4}` to /v1/catalog for highly rated cutaways. Use /v1/shots for timed video ranges.
 
 ## Processing
 
@@ -7,8 +20,8 @@ Keep the project, model directory, NTFS workspace and original footage separate.
 Use the existing Windows restricted worker for every source scan. See
 [media safety](media-safety.md) before registering another directory.
 
-Refresh index runs Standard on the first source of the active library.
-Manage lets you register a folder without scanning it. Select folders in priority
+Refresh index runs Best on the first source of the active library.
+Processing and settings lets you register a folder without scanning it. Select folders in priority
 order, choose a preset and start the batch. To reconnect a moved folder,
 register the new path and scan it. Identical content reuses its SHA-256 identity.
 Disconnecting a registered folder keeps cached records. A previous path may
@@ -16,6 +29,7 @@ still appear as last known until a complete scan of its original root.
 Connected means the directory is visible from the browser process. The worker
 independently verifies access and rejects writable footage.
 
+* Best runs Deep plus photo scoring and 9:16 composition. Cut detection and short-range moving crops remain manual.
 * Basic performs inventory, thumbnails and silent previews.
 * Standard adds representative frames, tags, visual search, animal-gated species,
   face-gated speech, quality measurements, shot notes and recommended ranges.
@@ -27,14 +41,14 @@ independently verifies access and rejects writable footage.
 The queue runs one batch at a time. Stage estimates use elapsed time per item.
 Pause and cancel are cooperative between items. A long decode or model call can
 finish first. Scheduling uses local computer time and requires the server to
-remain running. In Manage, resume an interrupted stage using the saved queue.
+remain running. In Processing and settings, resume an interrupted stage using the saved queue.
 Delay and quiet settings apply to the current launch. Quiet limits selected CPU
 thread pools, without imposing a system-wide limit. GPU utilization is shown
 when the Windows NVIDIA utility is available. No service is installed.
 
 Additional initialized workspaces are explicitly listed in config.toml.
 The first is index zero. Each has independent sources, reviews and caches.
-Use Manage to create SQLite backups while idle. Restore writes a fresh folder
+Use Processing and settings to create SQLite backups while idle. Restore writes a fresh folder
 below restored, leaving both live databases unchanged. Register its path as
 another library to inspect it. Snapshots omit preview files, model weights,
 and configuration. Preserve those separately and prepare restricted output
@@ -55,7 +69,7 @@ sizes and LFS hashes. Network is needed for initial downloads only.
   No GPS coordinates are sent to a tile service. Only recorded coordinates
   are plotted. Existing photos without cached coordinates may lack map results.
 
-Manage shows installed local VL models, lets you compare a cached example,
+Processing and settings shows installed local VL models, lets you compare a cached example,
 and selects models for tags and shot notes. Wildlife boxes use the original
 Qwen model. Additional instructions affect tags. Ollama token counts begin
 with this version. There is no cloud connector or external spending. Keep the
@@ -153,7 +167,7 @@ do not change the membership revision. Prefer pages for large libraries.
 
 **9:16 suitability** is independent of shooting orientation. Basic estimates
 reuse shot notes and available subject positions. After Standard, optionally run
-**Manage → Vertical composition** to compare crops on cached non-vertical video
+**Processing and settings → Vertical composition** to compare crops on cached non-vertical video
 samples for the selected folders. Local image embeddings rank compositions.
 The local vision model checks the preferred crop against the original sample.
 A face or an intact action may work even when the body extends beyond the frame.
