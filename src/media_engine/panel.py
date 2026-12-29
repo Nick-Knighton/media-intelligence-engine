@@ -48,7 +48,7 @@ def manage(work,index,assets):
             engine.start(index,resume=pending)
             st.rerun()
     if sources:
-        preset=st.selectbox("Processing preset",list(refresh.PRESETS))
+        preset=st.selectbox("Processing preset",[k for k in refresh.PRESETS if not k.startswith("Reference ")])
         st.caption("Best includes photo ratings, video analysis, wildlife tracking, motion and 9:16 framing. "
                    "Photos only rates previews and checks animal species. Basic indexes files and builds previews.")
         selected=st.multiselect("Source folders in priority order",sources,default=sources[:1])

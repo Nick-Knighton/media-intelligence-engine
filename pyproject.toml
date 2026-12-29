@@ -1,6 +1,6 @@
 [project]
 name = "media-intelligence-engine"
-version = "4.0.0"
+version = "5.0.0"
 requires-python = ">=3.11"
 dependencies = ["streamlit==1.69.0", "Pillow==13.0.0", "scenedetect==0.6.7.1", "opencv-python-headless==5.1.0.95",
  "open-clip-torch==4.3.0", "transformers==4.57.6", "sentencepiece", "safetensors",

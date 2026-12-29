@@ -1,15 +1,16 @@
-# Operating the standalone library · V4.0
+# Operating the standalone library · V5.0
 
 ## Navigation
 
 - **Library** opens the grid. Enable Photos and sort by Top rated to see stills.
 - **Search** combines keywords and visual similarity. Use the mode menu for Project catalog, Shot selection, Scenes or Duplicates.
 - **Scan history** includes a Processing and settings toggle for presets, folders, backups and models.
-- **Create a new media library** takes a name and source folder. It creates a separate index under the original workspace’s libraries directory and registers it in the original catalog. The restricted worker gets low-integrity output directories for its database and previews. No source permissions change. Use Refresh index to begin. A selector appears for multiple libraries.
+- **Projects** manages portable reference libraries and shot selections. **Creative assets** browses shared material. See [project workflows](projects.md).
+- **Settings → Libraries → Create a new media library** takes a name and source folder. It creates a separate index under the original workspace’s libraries directory and registers it in the original catalog. The restricted worker gets low-integrity output directories for its database and previews. No source permissions change. Use Refresh index to begin. A selector appears for multiple libraries.
 
 ## Correcting species
 
-Open Ratings and collections and search Confirmed species for an existing name.
+Click the species under a filename in Media Details for quick edits. Alternatively, open Ratings and collections and search Confirmed species for an existing name.
 The current AI suggestion appears first when available. Select a match or type a new
 name and press Enter. Remove any incorrect names, then choose Save changes.
 You can confirm several species even when the model missed the animal entirely.

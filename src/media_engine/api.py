@@ -105,6 +105,22 @@ def create(work,token):
         rows=explore.similar(work,seed,pool(q,items),q.limit)
         return {"items":[dict(explore.compact(a),similarity=score) for score,a in rows]}
 
+    @app.get("/v1/projects")
+    def project_list():
+        from . import projects
+        return {"items":[dict(id=key,**{k:row[k] for k in ("name","kind","updated","archived")})
+                         for key,row in projects.directory().items()]}
+
+    @app.get("/v1/projects/{pid}")
+    def project_context(pid:str):
+        from . import projects
+        if pid not in projects.directory():
+            raise HTTPException(404,"Unknown project")
+        try:
+            return projects.context(pid,retrieval.load(work))
+        except (OSError,ValueError,KeyError):
+            raise HTTPException(409,"Project unavailable")
+
     @app.get("/v1/health")
     def health():
         return {"version":1,"read_only":True}

@@ -1,6 +1,6 @@
 # Media Intelligence Engine roadmap
 
-**Current milestone · V4.0 — Photo intelligence and simplified navigation**
+**Current milestone · V5.0 — Portable projects and shared creative assets**
 
 This repository owns the library, analysis, organization and read-only
 retrieval contract. Long-form and short-form production belong in separate
@@ -46,11 +46,14 @@ See the [operating guide](operations.md) for setup and limits.
 - Best processing by default, with targeted presets for fast updates.
 - Four sidebar destinations, isolated library creation and a selector when more than one library exists.
 
-## V5.0 · Planned
+## V5.0 · Delivered
 
-- Reference videos with time-coded notes on what the editor likes about pacing, transitions, sound and composition. Keep references separate from production footage.
-- Graphic assets and animations with descriptions of purpose, movement, transparency and loop behavior. Support searches such as “rotating arrow prompting viewers to rotate a phone”.
-- A dedicated library chooser with names, summaries and recent work. Keep collections, reviews and project searches scoped to the selected library.
+- Portable projects with local reference indexes, timestamped notes and footage selections by hash.
+- Shared creative assets, explicit reuse and approval, local descriptions and shot timing.
+- Git-tracked master guide, per-project snapshots and overrides, read-only project API and JSON handoff.
+- Library management in Settings, Reveal in Explorer and quick species editing.
+
+See [project workflows](projects.md). Music analysis remains planned for V6.
 
 ## Outstanding production validation
 

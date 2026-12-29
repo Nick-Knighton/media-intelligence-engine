@@ -10,7 +10,7 @@ from media_engine import refresh, editing, selection, management, panel, retriev
 
 import streamlit as st
 
-from media_engine import library, catalog, details, intelligence
+from media_engine import library, catalog, details, intelligence, project_ui
 from media_engine.details import date
 
 st.set_page_config(page_title="Media Intelligence · Library", page_icon="🎞️", layout="wide")
@@ -84,7 +84,8 @@ def preview(a):
 def inspect(a,chosen=None):
     timing = f"{duration(a['duration_us'])} · {fps(a)}" if a["kind"] == "Video" else "Still image"
     details.summary(a,filename(a),resolution(a),timing,size(a["size_bytes"]),
-                    geography(a["locations"][0]),preview(a),work,chosen)
+                    geography(a["locations"][0]),preview(a),work,chosen,assets)
+    project_ui.media_actions(a,chosen)
     panel.personal(work,a,assets)
     if catalog.current(a):
         details.review(work,a)
@@ -394,7 +395,7 @@ def refresh_panel(work,runs):
     engine = refresh.engine
     enabled = bool(management.roots(library_index))
     active = engine.state.running
-    if st.button("Refresh index",width="stretch",disabled=active):
+    if st.button("Refresh footage" if section in ("Creative assets","Projects") else "Refresh index",width="stretch",disabled=active):
         if enabled:
             engine.start(library_index)
             st.rerun()
@@ -456,12 +457,15 @@ except (OSError, ValueError, sqlite3.Error) as exc:
     st.stop()
 
 with st.sidebar:
-    section=st.radio("View",["Library","Search","Scan history","Create a new media library"],
+    section=st.radio("View",["Library","Search","Creative assets","Projects","Scan history","Settings"],
                      key="navigation",label_visibility="collapsed")
     refresh_panel(work,runs)
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V4.0</div>')
-if section=="Create a new media library":
-    panel.create()
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V5.0</div>')
+if section in ("Projects","Creative assets","Settings"):
+    try:
+        project_ui.page(section,work,library_index,assets,inspect)
+    except (OSError,ValueError,sqlite3.Error,RuntimeError,KeyError) as exc:
+        st.error(f"Could not open or update this workspace. {exc}")
 elif section=="Scan history":
     if st.toggle("Processing and settings"):
         try:

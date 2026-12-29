@@ -57,7 +57,11 @@ def create_library(name,source):
 
 
 def active(index=None):
-    idx=int(os.getenv("MIE_LIBRARY","0")) if index is None else index
+    index=os.getenv("MIE_LIBRARY","0") if index is None else index
+    if str(index).startswith("project:"):
+        from . import projects
+        return projects.entry(index.split(":",1)[1])
+    idx=int(index)
     if not 0<=idx<len(registry()):
         raise ValueError("Unknown library")
     return registry()[idx]
@@ -69,6 +73,8 @@ def folder(index=None):
 
 def roots(index=None):
     entry=active(index)
+    if str(index if index is not None else os.getenv("MIE_LIBRARY","")).startswith("project:"):
+        return entry["sources"]
     work=Path(entry["workspace"])
     sources=[*entry.get("sources",[]),*read(work,"sources",[])]
     return list(dict.fromkeys(sources))
@@ -82,6 +88,10 @@ def source_folder(source):
         other=Path(dest["workspace"])
         if path.is_relative_to(other) or other.is_relative_to(path):
             raise ValueError("Source and workspace must be separate")
+    from . import projects
+    for protected in [projects.shared_workspace(),*projects.locations(),*(Path(row["folder"]) for row in projects.directory().values())]:
+        if path.is_relative_to(protected) or protected.is_relative_to(path):
+            raise ValueError("Project and creative folders use dedicated indexes")
     if path.is_relative_to(Path.cwd()) or Path.cwd().is_relative_to(path):
         raise ValueError("Keep the project outside footage")
     return path

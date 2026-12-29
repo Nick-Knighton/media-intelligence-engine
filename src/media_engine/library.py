@@ -80,7 +80,10 @@ def snapshot(work):
             info = json.loads(stream.pop("metadata_json"))
             item = assets[row["asset_id"]]
             if stream["stream_type"]=="video":
+                stream["pix_fmt"]=info.get("pix_fmt")
                 stream["sar"]=info.get("sample_aspect_ratio","1:1")
+            if "alpha" in info:
+                stream["alpha"]=info["alpha"]
             item["streams"].append(stream)
             if stream["stream_type"] in ("video", "photo") and "video" not in item and not info.get("disposition", {}).get("attached_pic"):
                 item["video"] = stream

@@ -3,6 +3,7 @@
 !.gitignore
 !AGENTS.md
 !README.md
+!style-guide.md
 !pyproject.toml
 !config.example.toml
 !docs/*.md

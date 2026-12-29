@@ -158,7 +158,7 @@ def bulk(work,items,filename):
             st.rerun()
 
 
-def summary(a,name,spec,timing,size,place,image,work,chosen=None):
+def summary(a,name,spec,timing,size,place,image,work,chosen=None,assets=None):
     loc = a["locations"][0]
     left,right = st.columns([1.45,1],gap="medium")
     movie = library.movie(work,a["sha256"]) if a["kind"]=="Video" else None
@@ -173,7 +173,17 @@ def summary(a,name,spec,timing,size,place,image,work,chosen=None):
     right.html(f"""<div style="overflow-wrap:anywhere;line-height:1.85">
         <div class="eyebrow">{a['kind'].upper()}</div>
         <div style="font-weight:750;font-size:clamp(24px,2vw,34px);line-height:1.2;margin:8px 0 5px">{escape(name)}</div>
-        {species_line(a)}
+        </div>""")
+    if assets is not None:
+        from . import panel
+        with right.popover("Species · "+(species_label(a) if species_label(a)!="—" else "Add species")):
+            options,confirmed=panel.species_options(a,assets)
+            names=st.multiselect("Species names",options,default=confirmed,accept_new_options=True,
+                                 key="inline_species_"+a["sha256"])
+            if st.button("Save species"):
+                management.save_note(work,a,{"species":list(dict.fromkeys(v.strip().lower() for v in names if v.strip()))})
+                st.rerun()
+    right.html(f"""<div style="overflow-wrap:anywhere;line-height:1.85">
         <b style="color:#87deff">{escape(spec)} · {escape(a['orientation'])}</b><br>
         {escape(timing)}<br>{size}<br>
         <b style="color:#73dfbd">{escape(place)} · {escape(loc['camera'])}</b><br>

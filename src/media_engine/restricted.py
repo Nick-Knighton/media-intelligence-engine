@@ -41,9 +41,9 @@ DWORD.from_buffer(si,60).value=256
 HANDLE.from_buffer(si,88).value=h
 HANDLE.from_buffer(si,96).value=h
 pi=Info()
-os.environ['PYTHONPATH']=str(Path('src').resolve())
+os.environ['PYTHONPATH']=str(Path(__file__).resolve().parents[1])
 os.environ['TEMP']=os.environ['TMP']=str(work)
-interpreter=str(Path(".venv/Scripts/python.exe").resolve())
+interpreter=sys.executable
 args = [interpreter, "-B", "-u", "-m", "media_engine", sys.argv[1], str(source)]
 if sys.argv[1]=="scan":
     args.append("--previews")

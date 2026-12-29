@@ -31,7 +31,8 @@ def inspect(handle, preview=False):
             if exif.get(274) in (5, 6, 7, 8) and image.format != "TIFF":
                 tags["rotate"] = 90
             stream = dict(index=0, codec_type="photo", codec_name=image.format.lower(),
-                          width=image.width, height=image.height, tags=tags)
+                          width=image.width, height=image.height, tags=tags,
+                          alpha="A" in image.getbands() or "transparency" in image.info)
             return f"Pillow {__version__}", dict(format=dict(format_name=image.format, tags=tags),
                                                 streams=[stream])
     except (Image.DecompressionBombError, SyntaxError, TypeError, EOFError) as exc:

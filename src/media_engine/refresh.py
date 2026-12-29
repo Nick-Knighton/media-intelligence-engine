@@ -36,6 +36,11 @@ PRESETS={"Best":BEST,"Photos only":PHOTO+(("Photo search & wildlife","intelligen
          "Tagging":STAGES[3:4],"Scene detection":(("Detecting cuts","restricted","scenes"),)}
 
 
+REFERENCE=STAGES[:2]+PRESETS["Scene detection"]+STAGES[2:3]
+PRESETS["Reference index"]=REFERENCE
+PRESETS["Reference analysis"]=REFERENCE+(("Describing creative assets","creative"),)
+
+
 @dataclass(frozen=True)
 class State:
     running: bool = False
@@ -52,7 +57,7 @@ def configured():
 
 
 def command(module,*args):
-    env = dict(os.environ,PYTHONPATH=str(Path("src").resolve()),PYTHONIOENCODING="utf-8")
+    env = dict(os.environ,PYTHONPATH=str(Path(__file__).resolve().parents[1]),PYTHONIOENCODING="utf-8")
     env.update(job_env.get())
     with subprocess.Popen([sys.executable,"-B","-u","-m","media_engine."+module,*args],
                           env=env, stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
