@@ -60,7 +60,8 @@ def build():
     profile.update(revision=REV,options=dict(options,num_predict=1100,repeat_penalty=1.15))
     with catalog.connect(work,True) as db:
         for i,a in enumerate(items):
-            print("ENGINE_PROGRESS",i,len(items),flush=True)
+            from .jobs import checkpoint
+            checkpoint(i,len(items))
             previous = catalog.cached(db,a,key(a))
             if previous and json.loads(previous)["profile"]==profile:
                 continue

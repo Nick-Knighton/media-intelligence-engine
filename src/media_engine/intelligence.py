@@ -25,7 +25,7 @@ def runtime():
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                       HF_HOME=str(root/"HF"), TORCH_HOME=str(root/"Torch"))
     import torch
-    torch.set_num_threads(4)
+    torch.set_num_threads(2 if os.getenv("MIE_QUIET") else 4)
     return root
 
 
@@ -137,7 +137,8 @@ def build():
     catalog.attach(work,items)
     with catalog.connect(work,True) as db:
         for index,a in enumerate(items):
-            print('ENGINE_PROGRESS', index, len(items), flush=True)
+            from .jobs import checkpoint
+            checkpoint(index, len(items))
             blob = catalog.cached(db,a,key(a))
             eligible = bool(catalog.animals(a)) and "species" not in a
             if blob and not eligible:

@@ -1,7 +1,9 @@
 # Media Intelligence Engine
 
-Windows V3.0 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
+Windows V3.8 indexes local videos and photos by SHA-256 in SQLite. It reads metadata
 with FFprobe. FFmpeg can generate one cached preview per asset. Local video tagging is an optional step after scanning.
+
+Read the [V3.8 operating guide](docs/operations.md) for the current presets, optional models, library controls, search, privacy and API setup.
 
 ## Setup
 
@@ -202,8 +204,8 @@ resume. Explicit regeneration in Media details calls the local model.
 
 Set the fixed source folder under [refresh] in private config.toml. With no
 source configured, Refresh index only reloads the inventory. With a source,
-it starts an eight-stage job for the active workspace. The Windows worker
-uses a low-integrity token for scanning, generating previews, sampling and measuring quality.
+it starts a nine-stage job for the active workspace. The Windows worker
+uses a low-integrity token for scanning, generating previews, sampling, measuring quality and selectively transcribing talking heads.
 The database and thumbnails output folders must be prepared for that worker.
 Never loosen permissions on footage. Tagging and visual search use only
 cached material. Start the local model service before refreshing.
@@ -256,11 +258,10 @@ under the workspace thumbnails folder. The browser never opens source media.
 
 ## V2.6–3.0 · Selecting shots
 
-Use Refresh index with the local model service running. The last three steps
+Use Refresh index with the local model service running. The final three Standard steps
 measure quality, write shot notes and combine the evidence into candidate ranges.
 The first quality pass verifies SHA-256 and decodes each full video under the
-restricted identity. The browser still reads cached media only. No additional
-models, external inference, transcription or editing software are required.
+restricted identity. The browser still reads cached media only. No external inference or editing software is required. The face-gated audio stage uses the local models listed in the operating guide.
 
 In Library, open Inspect details to see a suggested four-second range (shorter
 for very short clips). Open Shot notes & framing for the longer description,

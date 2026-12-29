@@ -7,3 +7,9 @@ models = 'D:\Models\Ollama'
 
 [refresh]
 source = 'E:\Test Clips'
+
+# Optional additional initialized library. All storage must be separate from footage.
+# [[libraries]]
+# name = 'Second library'
+# workspace = 'D:\Library Two'
+# sources = ['F:\Video backup']

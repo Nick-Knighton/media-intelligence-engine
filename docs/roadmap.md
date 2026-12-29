@@ -1,10 +1,11 @@
 # Media Intelligence Engine roadmap
 
-**Current milestone · V3.0 — Local shot selection**
+**Current milestone · V3.8 — Standalone local retrieval**
 
-The shared library can recommend source ranges for an editing brief and export
-a JSON shot list. Media details keeps the suggested range visible and groups
-the supporting evidence in collapsed sections.
+This repository owns the library, analysis, organization and read-only
+retrieval contract. Long-form and short-form production belong in separate
+projects. Each can own briefs, creative references, memory and editing decisions.
+See the [operating guide](operations.md) for setup and limits.
 
 ## Delivered
 
@@ -28,29 +29,25 @@ the supporting evidence in collapsed sections.
 | 2.8 | Suggested in/out points around observed actions with quality warnings |
 | 2.9 | Similar take groups, technical recommendations and a diversity option |
 | 3.0 | Brief-based shot selection, duration and crop preferences, reusable JSON shot lists |
+| 3.1 | Registered folders and configured libraries, offline browsing, storage summaries, verified database snapshots and restore to a new copy |
+| 3.2 | Ordered background batches, presets, delayed start, checkpoint recovery, pause, cancel, retry and resource monitoring |
+| 3.3 | Local vision model selection and comparison, tagging instructions, usage accounting and a zero external spending policy |
+| 3.4 | Optional wildlife boxes, counts, approximate tracks, behavior, gaze, age and visibility. Human-confirmed species and place-based sighting hints |
+| 3.5 | Optional crop anchors, focus and obstruction warnings, motion intervals and slow-motion estimates |
+| 3.6 | Combined search, local example images, saved queries, collections, favorites, ratings, notes, date and offline GPS browsing |
+| 3.7 | Recurring large-face gate, local speech detection, talking-head tag and timestamped transcription |
+| 3.8 | Authenticated read-only localhost search, asset details and shot selection API |
 
-## Validate before expanding the library
+## V4.0 · Project readiness — proposed release gate
 
-- Compare recommended ranges with manual selects, including moments missed between samples.
-- Check wildlife suggestions against known species. Keep uncertain results separate from reviews.
-- Test similar takes, camera aliases, offline drives and incremental refresh on a larger backup.
-- Measure processing time, cache size and search latency before scaling up.
+- Validate human-reviewed selects, talking heads and wildlife examples across different cameras, landscapes and lighting. Measure missed subjects and false positives.
+- Benchmark a large multi-drive backup, disconnect and reconnect drives, and test interruption and restore. Document storage and indexing budgets.
+- Exercise the API from an independent project. Freeze versioned response schemas and verify media relinking by hash after a drive move.
+- Harden the installer, model checks, startup, migrations, diagnostics, permissions and scheduled backups. Verify a dedicated read-only production identity.
+- Review long-video tracking accuracy and whether additional processing is worth its cost. Keep expensive passes optional.
 
-## Proposed next stages
-
-Each milestone needs a separate review before implementation.
-
-| Version | Proposed deliverable |
-| --- | --- |
-| 3.1 | Project memory, creative references, provider settings and usage or cost tracking |
-| 3.2 | Long-form production using shared shots and project-specific story structure |
-| 3.3 | Short-form production using the same library with vertical framing and pacing |
-| 3.4 | DaVinci Resolve integration, timeline handoff and relinking by content identity |
-
-Scene detection remains optional. Transcription is deferred until individual
-speech clips need it. Review suggestions against sampled frames before scaling
-to more folders. The pilot has not established species-level accuracy or
-performance on walking, landscape or behind-the-scenes footage.
+Production, editing, rendering and Resolve integration remain outside this repository.
+Scene detection is optional. General ambient audio analysis is out of scope.
 
 ## Ongoing safety
 

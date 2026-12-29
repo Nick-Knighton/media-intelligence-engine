@@ -91,7 +91,8 @@ def run(db, root, work, exe, metrics=False):
     items = library.snapshot(work)[0]
     items = [a for a in items if a["kind"]=="Video"]
     for index,item in enumerate(items):
-        print('ENGINE_PROGRESS', index, len(items), flush=True)
+        from .jobs import checkpoint
+        checkpoint(index, len(items))
         paths = [Path(loc["absolute_path"]) for loc in item["locations"]]
         paths = [p for p in paths if p.is_relative_to(root)]
         if not paths:

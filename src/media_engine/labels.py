@@ -108,6 +108,8 @@ def orientation(stream):
 def enrich(item, stream, tags):
     item["kind"] = "Photo" if stream.get("codec_type") == "photo" else "Video"
     item["orientation"] = orientation(stream)
+    from .geo import gps
+    item["gps"]=gps({**tags,**stream.get("tags",{})})
     embedded = camera(tags, stream)
     for loc in item["locations"]:
         loc["embedded_camera"] = embedded

@@ -42,6 +42,8 @@ def species_candidate(info):
 
 
 def species_label(a):
+    if a.get("personal",{}).get("species"):
+        return ", ".join(v.capitalize() for v in a["personal"]["species"])+" · Confirmed"
     if not catalog.animals(a):
         return "—"
     info = a.get("species")
@@ -74,7 +76,8 @@ def review(work,a):
             candidate = species_candidate(info)
             if candidate:
                 tags("Possible ID",[candidate],"#dcb0ff")
-                st.caption("BioCLIP 2 · Tentative species only. Verify before adding to Animals.")
+                st.caption(f"BioCLIP 2 · {info['votes'][candidate]} of {info['frames']} eligible frames agree. "
+                           "This is frame agreement, not subspecies confidence.")
             else:
                 st.caption("BioCLIP 2 · Inconclusive species identification")
     with st.expander("Review or correct tags"):

@@ -19,6 +19,11 @@ def inspect(handle, preview=False):
             exif = image.getexif()
             tags = {name: str(exif[key]).replace("\x00", "").strip() for key, name in
                     [(271, "make"), (272, "model"), (306, "creation_time")] if key in exif}
+            if 34853 in exif:
+                from .geo import exif_gps
+                coords=exif_gps(exif.get_ifd(34853))
+                if coords:
+                    tags["location"]=coords
             if 34665 in exif:
                 original = exif.get_ifd(34665).get(36867)
                 if original:

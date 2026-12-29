@@ -68,7 +68,8 @@ def build():
     videos = [a for a in library.snapshot(work)[0] if a.get("visual")]
     with closing(library._database(work)) as inv, catalog.connect(work,True) as db:
         for i,a in enumerate(videos):
-            print("ENGINE_PROGRESS",i,len(videos),flush=True)
+            from .jobs import checkpoint
+            checkpoint(i,len(videos))
             row = inv.execute("SELECT id,profile,data FROM quality_runs WHERE asset_id=? ORDER BY id DESC LIMIT 1",
                               (a["id"],)).fetchone()
             notes = catalog.cached(db,a,cinema.key(a))
@@ -103,6 +104,10 @@ def attach(work,items):
             raw = catalog.cached(db,a,edit_key(a))
             if raw:
                 a["edit"] = json.loads(raw)
+                from . import motion
+                hints=catalog.cached(db,a,motion.key(a))
+                if hints:
+                    a["motion"]=json.loads(hints)
                 a["center"] = catalog.cached(db,a,edit_key(a)+":center")
 
 
@@ -180,6 +185,8 @@ def manifest(picks):
         notes = a["edit"]["notes"]
         results.append(dict(sha256=a["sha256"],filename=PureWindowsPath(loc["absolute_path"]).name,
             camera=loc["camera"],orientation=a["orientation"],tags=catalog.current(a),
+            confirmed_species=a.get("personal",{}).get("species",[]),
+            talking_head=a.get("speech",{}).get("talking_head",False),
             shot=notes["shot"],vertical_crop=notes["vertical_crop"],edit_use=notes["edit_use"],
             **{k:m[k] for k in ("start_us","end_us","observed_us","action","warnings")}))
     return {"version":1,"timebase":"source microseconds, exclusive end","shots":results}

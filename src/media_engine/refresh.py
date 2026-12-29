@@ -7,6 +7,10 @@ import sys
 from threading import Lock, Thread
 import time
 import tomllib
+import uuid
+from . import management,jobs
+from contextvars import ContextVar
+job_env=ContextVar("job_env",default={})
 
 STAGES = (
     ("Scanning files", "restricted", "scan"),
@@ -14,10 +18,18 @@ STAGES = (
     ("Sampling video", "restricted", "sample"),
     ("Tagging video", "vision"),
     ("Visual search & wildlife", "intelligence"),
+    ("Talking head check","restricted","speech"),
     ("Measuring quality", "restricted", "quality"),
     ("Writing shot notes", "cinema"),
     ("Preparing edit ranges", "editing"),
 )
+
+
+EXTRA=(("Wildlife tracks","field"),("Motion review","motion"))
+PRESETS={"Standard":STAGES,"Basic":STAGES[:2],"Deep":STAGES+EXTRA,
+         "Search & wildlife":STAGES[4:5],"Talking heads":STAGES[5:6],
+         "Edit analysis":STAGES[6:],"Wildlife tracks":EXTRA[:1],"Motion review":EXTRA[1:],
+         "Tagging":STAGES[3:4],"Scene detection":(("Detecting cuts","restricted","scenes"),)}
 
 
 @dataclass(frozen=True)
@@ -37,6 +49,7 @@ def configured():
 
 def command(module,*args):
     env = dict(os.environ,PYTHONPATH=str(Path("src").resolve()),PYTHONIOENCODING="utf-8")
+    env.update(job_env.get())
     with subprocess.Popen([sys.executable,"-B","-u","-m","media_engine."+module,*args],
                           env=env, stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT,encoding="utf8",errors="replace",
@@ -57,27 +70,96 @@ class Engine:
         self.lock = Lock()
         self.state = State()
 
-    def start(self):
+        self.work=None
+        self.action=""
+        self.eta=""
+        self.ident=""
+        self.queue=[]
+
+    def control(self,action):
+        if self.work and self.state.running:
+            self.action=action
+            management.put(self.work,"control",dict(id=self.ident,action=action))
+
+    def start(self,index=0,sources=(0,),preset="Standard",when=0,quiet=False,resume=None):
         with self.lock:
             if self.state.running:
                 return False
             self.state = State(True,0,"Starting",time.monotonic(),generation=self.state.generation+1)
-            Thread(target=self.run,daemon=True).start()
+            self.action=self.eta=""
+            self.ident=uuid.uuid4().hex
+            self.work=None
+            self.queue=[]
+            Thread(target=self.batch,args=(index,sources,preset,when,quiet,resume),daemon=True).start()
             return True
 
-    def run(self):
+    def batch(self,index,sources,preset,when,quiet,resume):
+        try:
+            self.work=management.folder(index)
+            self.control("")
+            ordered=management.roots(index)
+            plan=resume or [[ordered[sid],*stage] for sid in sources for stage in PRESETS[preset]]
+            if not plan:
+                raise ValueError("Choose a source first")
+            self.run(plan,index,when,quiet)
+        except Exception as exc:
+            self.state=State(False,0,"Queue",error=str(exc),generation=self.state.generation)
+
+    def run(self,plan=None,index=0,when=0,quiet=False):
         started = self.state.started
         generation = self.state.generation
+        steps=plan or [["",*s] for s in STAGES]
+        label="Starting"
         try:
-            for i,(title,*args) in enumerate(STAGES):
-                label = f"{i+1}/{len(STAGES)} · {title}"
-                self.state = State(True,i/len(STAGES),label,started,generation=generation)
+            for i,(source,title,*args) in enumerate(steps):
+                if plan:
+                    self.queue=plan[i:]
+                    management.put(self.work,"pending",self.queue)
+                    if (title,*args) not in STAGES+EXTRA+PRESETS["Scene detection"]:
+                        raise ValueError("Unknown job")
+                    while time.time()<when or self.action=="pause":
+                        if self.action=="cancel":
+                            break
+                        self.state=State(True,i/len(steps),"Scheduled" if time.time()<when else "Paused",
+                                         started,generation=generation)
+                        time.sleep(.5)
+                    if self.action=="cancel":
+                        raise RuntimeError("Cancelled")
+                    sid=management.roots(index).index(source)
+                    env=dict(MIE_LIBRARY=str(index),MIE_SOURCE=str(sid),MIE_JOB=self.ident,
+                             MIE_CONTROL_WORK=str(self.work),MIE_ROOT=source)
+                    model=management.read(self.work,"model",{})
+                    if model.get("name") and args[0] in ("vision","cinema"):
+                        env["MIE_MODEL"]=model.get("notes",model["name"]) if args[0]=="cinema" else model["name"]
+                        if model.get("hint"):
+                            env["MIE_HINT"]="\n"+model["hint"]
+                    if quiet:
+                        env.update(OMP_NUM_THREADS="2",OPENBLAS_NUM_THREADS="1",MIE_QUIET="1")
+                    job_env.set(env)
+                step_start=time.monotonic()
+                self.eta=""
+                label = f"{i+1}/{len(steps)} · {title}"
+                self.state = State(True,i/len(steps),label,started,generation=generation)
                 for done,total in command(*args):
                     fraction = min(done/total,1) if total else 0
+                    if total and done:
+                        self.eta=f"About {int((time.monotonic()-step_start)*(total-done)/done)}s left in stage"
                     info = f"{done}/{total}" if total else f"{done} checked"
-                    self.state = State(True,(i+fraction)/len(STAGES),f"{label} · {info}",
+                    self.state = State(True,(i+fraction)/len(steps),f"{label} · {info}",
                                        started,generation=generation)
+                if plan:
+                    jobs.record(self.work,dict(stage=title,source=source,status="Complete",
+                                seconds=round(time.monotonic()-step_start,1),time=int(time.time())))
+            if plan:
+                management.put(self.work,"pending",[])
+                self.queue=[]
         except Exception as exc:
+            if plan:
+                if self.action=="cancel":
+                    management.put(self.work,"pending",[])
+                    self.queue=[]
+                    exc=RuntimeError("Cancelled. Completed items are cached.")
+                jobs.record(self.work,dict(stage=label,status="Stopped",time=int(time.time()),error=str(exc)))
             self.state = State(False,self.state.progress,label,started,str(exc) or "Worker failed",generation)
         else:
             self.state = State(False,1,"Refresh complete",started,generation=generation)

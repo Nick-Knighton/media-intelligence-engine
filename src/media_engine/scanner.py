@@ -96,7 +96,8 @@ def scan(db, root, exe, verify=False, previews=None):
                        asset_id,error_message) VALUES(?,?,?,?,?,?)""",
                        (run, str(path), result, location, asset, error))
         counts[result] += 1
-        print('ENGINE_PROGRESS', sum(counts.values()), 0, flush=True)
+        from .jobs import checkpoint
+        checkpoint(sum(counts.values()), 0)
 
     pending = [root]
     status = "failed"

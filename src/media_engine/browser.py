@@ -6,7 +6,7 @@ from html import escape
 from pathlib import PureWindowsPath
 import sqlite3
 import time
-from media_engine import refresh, editing, selection
+from media_engine import refresh, editing, selection, management, panel, retrieval
 
 import streamlit as st
 
@@ -99,11 +99,14 @@ def inspect(a,chosen=None):
                     cols = st.columns(3)
                 cols[i%3].image(frame["jpeg"],width="stretch",
                     caption=f"{timestamp(frame['timestamp_us'])} · {frame['reason']}")
+    panel.extras(work,a)
+    panel.personal(work,a,assets)
     details.metadata(a,geography,show_shots)
 
 
 def animal_choices(a):
     tags = set(catalog.animals(a))
+    tags.update(a.get("personal",{}).get("species",[]))
     if any("gorilla" in tag.split() for tag in tags):
         tags.add("gorilla")
     return tags
@@ -126,11 +129,14 @@ def card(a):
     cameras = a["locations"][0]["camera"]
     places = geography(a["locations"][0])
     description = catalog.current(a).get("description")
+    badge = " · Talking head" if a.get("speech",{}).get("talking_head") else ""
+    if a.get("personal",{}).get("favorite"):
+        badge += " · ★"
     review_line = (f'<div class="desc"><b style="color:#73dfbd">{escape(details.status(a))}</b>'
                    f' · {escape(description)}</div>' if description else "")
     with st.container(border=True):
         st.html(f"""<div class="clip">{picture}<span class="stamp">{stamp}</span></div>
-            <div class="name">{escape(filename(a))}</div>
+            <div class="name">{escape(filename(a))}{badge}</div>
             <div class="desc">{escape(cameras)} &nbsp; · &nbsp; {escape(places)}</div>
             <div class="desc">{a['orientation']} &nbsp; · &nbsp; {resolution(a)}{label}</div>
             <div class="desc"><b style="color:#87deff">Animal:</b> {escape(animals)}</div>
@@ -272,7 +278,19 @@ def filtered(subset):
                                                             {a["orientation"] for a in subset}))
         animals = st.multiselect("Animal",sorted({t for a in subset for t in animal_choices(a)}),
                                  format_func=str.capitalize,placeholder="All animals")
-    return [a for a in subset if (not animals or animal_choices(a).intersection(animals))
+        with st.expander("More filters"):
+            favorite=st.checkbox("Favorites only")
+            talking=st.checkbox("Talking heads only")
+            rejected=st.checkbox("Include rejected items") if section!="Shot selection" else False
+            collections=sorted({v for a in subset for v in a.get("personal",{}).get("collections",[])})
+            collection=st.selectbox("Collection",["",*collections],format_func=lambda v:v or "All collections")
+            minimum=st.slider("Minimum rating",0,5,0)
+            months=sorted({a["creation_time"][:7].replace(":","-") for a in subset if a.get("creation_time")},reverse=True)
+            month=st.selectbox("Recorded month",["",*months],format_func=lambda v:v or "Any month")
+    subset=retrieval.filters(subset,favorites=favorite,collection=collection,talking_head=talking,rejected=rejected)
+    return [a for a in subset if a.get("personal",{}).get("rating",0)>=minimum
+             and (not month or (a.get("creation_time") or "")[:7].replace(":","-")==month)
+             and (not animals or animal_choices(a).intersection(animals))
              and (not orientations or a["orientation"] in orientations)
              and any((not cameras or l["camera"] in cameras) and
                      (l["country"], l["subplace"]) in selected
@@ -293,29 +311,41 @@ def browse(duplicates):
         video = left.checkbox("Videos", value=True, key="videos")
         photo = right.checkbox("Photos", value=False, key="photos")
         st.divider()
-        order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed"])
-    mode = st.segmented_control("Search mode",["Keywords","Visual similarity"],default="Keywords",
-        selection_mode="single",help="Keywords finds every word in saved tags, descriptions or metadata. "
-        "Visual similarity ranks indexed clips and photos by how closely their images match your description.")
-    hint = ("Describe a scene, e.g. a baby gorilla resting in green foliage" if mode=="Visual similarity"
-            else "Search tags, descriptions, cameras, filenames or locations")
-    query = st.text_input("Search", placeholder=hint,
-                          label_visibility="collapsed")
-    semantic = mode == "Visual similarity" and bool(query.strip())
-    items = [a for a in subset if (video if a["kind"] == "Video" else photo)
-             and (semantic or library.matches(a, query))]
+        order = st.selectbox("Sort by", ["Filename", "Longest first", "Largest first", "Recently indexed", "Recorded date", "Top rated"])
+    query = st.text_input("Search",placeholder="Search words or describe a scene · e.g. horizontal gorilla in foliage",
+                          key="search_text",label_visibility="collapsed")
+    with st.expander("Saved searches & image search"):
+        saved=management.read(work,"queries",[])
+        if saved:
+            chosen=st.selectbox("Saved search",saved)
+            def recall():
+                st.session_state.search_text=chosen
+            st.button("Use search",on_click=recall)
+        if st.button("Save search",disabled=not query.strip() or query in saved):
+            management.put(work,"queries",list(dict.fromkeys([query.strip(),*saved])))
+            st.rerun()
+        example=st.file_uploader("Compare to a local image",type=["jpg","jpeg","png"],
+                                 help="Processed in memory. Image search takes priority over text.")
+    semantic=bool(query.strip() or example)
+    items = [a for a in subset if (video if a["kind"] == "Video" else photo)]
     if semantic:
-        if not (work/"catalog.sqlite").exists():
-            st.info("Build the local visual index first.")
-            return
-        count = len(items)
         try:
-            with st.spinner("Comparing sampled frames locally…"):
-                items = intelligence.rank(work,items,query)
+            with st.spinner("Searching locally…"):
+                items=retrieval.search(work,items,query,example.getvalue() if example else None)
         except (OSError, ValueError, RuntimeError) as exc:
-            st.error(f"Visual search unavailable. {exc}")
-            return
-        st.caption(f"Best visual match first · {len(items)} of {count} indexed · Weak matches may appear last.")
+            st.warning(f"Visual search unavailable · {exc}")
+            items=[] if example else [a for a in items if library.matches(a,query)]
+    st.caption("Image matches" if example else "Combined search · Matching words first, then visual matches")
+    mapped=[a for a in items if a.get("gps")]
+    if mapped:
+        with st.expander(f"Recorded GPS · {len(mapped)}"):
+            from media_engine import geo
+            try:
+                st.image(geo.world(mapped),width="stretch",caption="Embedded coordinates · Natural Earth · Offline")
+            except OSError:
+                st.caption("Install the offline outline for map view.")
+            st.dataframe([{"Clip":filename(a),"Latitude":a["gps"][0],"Longitude":a["gps"][1]} for a in mapped],
+                         hide_index=True,width="stretch")
     details.bulk(work,items,filename)
     first, second, third, fourth = st.columns(4)
     first.metric("Unique items", len(items))
@@ -323,7 +353,11 @@ def browse(duplicates):
     third.metric("Unique media", size(sum(a["size_bytes"] for a in items)))
     fourth.metric("Recorded paths", sum(len(a["locations"]) for a in items))
     if semantic:
-        order = "Visual similarity"
+        order = "Relevance"
+    elif order=="Recorded date":
+        items.sort(key=lambda a:a.get("creation_time") or "",reverse=True)
+    elif order=="Top rated":
+        items.sort(key=lambda a:a.get("personal",{}).get("rating",0),reverse=True)
     elif order != "Filename":
         key = {"Longest first":"duration_us","Largest first":"size_bytes","Recently indexed":"indexed_at"}[order]
         items.sort(key=lambda a:a[key] or 0, reverse=True)
@@ -342,11 +376,11 @@ def browse(duplicates):
 
 def refresh_panel(work,runs):
     engine = refresh.engine
-    enabled = refresh.configured()
+    enabled = bool(management.roots(library_index))
     active = engine.state.running
     if st.button("Refresh index",width="stretch",disabled=active):
         if enabled:
-            engine.start()
+            engine.start(library_index)
             st.rerun()
     if not enabled:
         st.caption("Reload only · Configure a refresh source to scan.")
@@ -359,6 +393,18 @@ def refresh_panel(work,runs):
         if state.running:
             elapsed = int(time.monotonic()-state.started)
             st.progress(state.progress,text=f"{state.label} · {elapsed//60}:{elapsed%60:02d}")
+            if engine.eta and not engine.action:
+                st.caption(engine.eta)
+            if engine.work and engine.action!="cancel":
+                left,right=st.columns(2)
+                if left.button("Resume" if engine.action=="pause" else "Pause"):
+                    engine.control("" if engine.action=="pause" else "pause")
+                    st.rerun()
+                if right.button("Cancel"):
+                    engine.control("cancel")
+                    st.rerun()
+            if engine.action:
+                st.caption("Pausing between items" if engine.action=="pause" else "Stopping after current item")
         elif state.error:
             st.error(f"Stopped at {state.label}")
             st.text(state.error)
@@ -377,7 +423,11 @@ def refresh_panel(work,runs):
 
 snapshot_generation = refresh.engine.state.generation
 try:
-    work = library.workspace()
+    entries=management.registry()
+    library_index=st.sidebar.selectbox("Database",range(len(entries)),format_func=lambda i:
+        entries[i].get("name") or PureWindowsPath(entries[i]["workspace"]).name,
+        disabled=refresh.engine.state.running) if len(entries)>1 else 0
+    work = library.workspace(library_index) if library_index else library.workspace()
     assets, runs = library.snapshot(work)
     catalog.attach(work,assets)
     editing.attach(work,assets)
@@ -386,12 +436,17 @@ except (OSError, ValueError, sqlite3.Error) as exc:
     st.stop()
 
 with st.sidebar:
-    section = st.radio("View", ["Library", "Shot selection", "Scenes", "Duplicates", "Scan history"], label_visibility="collapsed")
+    section = st.radio("View", ["Library", "Shot selection", "Scenes", "Duplicates", "Scan history","Manage"], label_visibility="collapsed")
     refresh_panel(work,runs)
-st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V3.0</div>')
+st.html('<div class="eyebrow">LOCAL ARCHIVE &nbsp; / &nbsp; V3.8</div>')
 if section == "Shot selection":
     st.title("Shot selection")
     selection.show(work,filtered([a for a in assets if a["kind"]=="Video"]),filename,inspect)
+elif section=="Manage":
+    try:
+        panel.manage(work,library_index,assets)
+    except (OSError,ValueError,sqlite3.Error,RuntimeError) as exc:
+        st.error(str(exc))
 elif section == "Scenes":
     scene_browser()
 elif section == "Scan history":

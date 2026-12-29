@@ -2,16 +2,16 @@
 import json
 import re
 import sqlite3
-import tomllib
+import os
 from contextlib import closing
 from pathlib import Path
 
 from media_engine import safety, labels
 
 
-def workspace():
-    settings = tomllib.loads(Path("config.toml").read_text(encoding="utf-8-sig"))
-    return safety.local(Path(settings["workspace"]))
+def workspace(index=None):
+    from .management import folder
+    return folder(index)
 
 
 def _database(work):
@@ -95,21 +95,35 @@ def snapshot(work):
                 if row["asset_id"] in assets:
                     assets[row["asset_id"]]["detection"] = dict(row)
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sample_sets'").fetchone():
-            for row in db.execute("""
+            active=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='active_analysis'").fetchone()
+            chosen = ("COALESCE((SELECT analysis_id FROM active_analysis WHERE sample_id=s.id),"
+                      "(SELECT max(id) FROM visual_analyses WHERE sample_id=s.id))" if active else
+                      "(SELECT max(id) FROM visual_analyses WHERE sample_id=s.id)")
+            for row in db.execute(f"""
                 SELECT s.asset_id,s.id sample_id,v.created_at,v.profile,v.result_json,v.elapsed_ms
-                FROM sample_sets s LEFT JOIN visual_analyses v ON v.id=(
-                    SELECT max(id) FROM visual_analyses WHERE sample_id=s.id)
+                FROM sample_sets s LEFT JOIN visual_analyses v ON v.id={chosen}
                 ORDER BY s.id"""):
                 if row["asset_id"] in assets:
                     entry = dict(row)
                     entry["result"] = json.loads(entry.pop("result_json") or "{}")
                     assets[row["asset_id"]]["visual"] = entry
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='speech_runs'").fetchone():
+            from .speech import PROFILE
+            lookup={a["visual"]["sample_id"]:a for a in assets.values() if a.get("visual")}
+            for sid,data in db.execute("SELECT sample_id,data FROM speech_runs WHERE profile=?",(PROFILE,)):
+                if sid in lookup:
+                    lookup[sid]["speech"]=json.loads(data)
         runs = [dict(r, results=[]) for r in db.execute("SELECT * FROM scan_runs ORDER BY id DESC")]
         by_id = {r["id"]:r for r in runs}
         for row in db.execute("""SELECT scan_id,observed_path,result,error_message,processed_at
                                  FROM scan_results ORDER BY id DESC"""):
             by_id[row["scan_id"]]["results"].append(dict(row))
-    return list(assets.values()), runs
+    items=list(assets.values())
+    if os.getenv("MIE_JOB"):
+        root=Path(os.environ["MIE_ROOT"])
+        items=[a for a in items if any(Path(l["absolute_path"]).is_relative_to(root)
+               and l.get("status")!="not_seen" for l in a["locations"])]
+    return items,runs
 
 
 def matches(item, query):
@@ -120,6 +134,14 @@ def matches(item, query):
         notes = item["edit"]["notes"]
         words.extend(v for v in notes.values() if isinstance(v,str))
         words.extend(m["action"] for m in notes["observations"])
+    info=item.get("personal",{})
+    words.extend([info.get("notes",""),*info.get("species",[]),*info.get("collections",[]),*info.get("tags",[])])
+    if item.get("speech",{}).get("talking_head"):
+        words.append("talking head")
+        words.extend(s["text"] for s in item["speech"]["segments"])
+    for frame in item.get("field",{}).get("samples",[]):
+        for subject in frame["subjects"]:
+            words.extend(subject[k] for k in ("behavior","gaze","visibility","age"))
     text = " ".join([*words, item["sha256"], item["format_name"] or "",
                      item["kind"], item["orientation"],
                      *(l[k] for l in item["locations"] for k in ("absolute_path", "camera", "country", "place", "embedded_camera")),

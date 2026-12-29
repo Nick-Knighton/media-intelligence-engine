@@ -53,11 +53,19 @@ def attach(work, items):
     if not (work / "catalog.sqlite").exists():
         return
     from .intelligence import species_key
+    from . import field
     with connect(work) as db:
         for a in items:
             row = db.execute("SELECT status,data,updated FROM reviews WHERE sha=?", (a["sha256"],)).fetchone()
             if row:
                 a["review"] = dict(status=row[0],data=json.loads(row[1]),updated=row[2])
+            personal=cached(db,a,"organize")
+            if personal:
+                a["personal"]=json.loads(personal)
+            if animals(a) and a.get("visual"):
+                extra=cached(db,a,field.key(a))
+                if extra:
+                    a["field"]=json.loads(extra)
             if animals(a):
                 row = cached(db,a,species_key(a))
                 if row:

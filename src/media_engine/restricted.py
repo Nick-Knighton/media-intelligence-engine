@@ -13,9 +13,12 @@ class Info(c.Structure):
     _fields_=[('proc',HANDLE),('thread',HANDLE),('id',DWORD),('tid',DWORD)]
 import tomllib
 cfg = tomllib.loads(Path("config.toml").read_text(encoding="utf-8-sig"))
-work = Path(cfg["workspace"])
-source = Path(cfg["refresh"]["source"])
-if sys.argv[1:] not in (["scan"], ["preview"], ["sample"], ["quality"]) or c.sizeof(HANDLE) != 8:
+from . import management
+work = management.folder()
+source = Path(management.roots()[int(os.getenv("MIE_SOURCE","0"))])
+if os.getenv("MIE_JOB") and source!=Path(os.environ["MIE_ROOT"]):
+    raise ValueError("Folder registration changed during processing")
+if sys.argv[1:] not in (["scan"], ["preview"], ["sample"], ["scenes"], ["quality"], ["speech"]) or c.sizeof(HANDLE) != 8:
     raise SystemExit("Expected a fixed refresh step and 64-bit Python")
 orig,limited=HANDLE(),HANDLE()
 check(adv.OpenProcessToken(HANDLE(-1),0xB,c.byref(orig)))
